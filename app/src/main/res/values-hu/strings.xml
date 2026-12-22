@@ -22,13 +22,15 @@
     <string name="input_sheet_clear">Törlés</string>
     <string name="input_sheet_start">Olvasás indítása</string>
     <string name="input_sheet_word_count">%1$d szó</string>
-    <string name="input_sheet_import_file">EPUB, PDF vagy TXT importálása</string>
+    <string name="input_sheet_import_file">EPUB, PDF, PRC vagy TXT importálása</string>
     <string name="input_sheet_recent_title">Legutóbbi dokumentumok</string>
     <string name="input_sheet_recent_progress">%1$d%% · %2$d szó</string>
     <string name="input_sheet_importing">Dokumentum feldolgozása…</string>
-    <string name="import_error_generic">Nem sikerült beolvasni a fájlt. Próbálj másik EPUB, PDF vagy TXT dokumentumot.</string>
+    <string name="import_error_generic">Nem sikerült beolvasni a fájlt. Próbálj másik EPUB, PDF, PRC vagy TXT dokumentumot.</string>
     <string name="import_error_empty_pdf">Nem található kinyerhető szöveg a PDF-ben (lehet szkennelt kép vagy jelszóval védett).</string>
     <string name="import_error_empty_epub">Nem található olvasható szöveg ebben az EPUB fájlban.</string>
+    <string name="import_error_empty_prc">Nem található olvasható szöveg ebben a PRC fájlban (vagy nem támogatott HUFF/CDIC tömörítésű).</string>
+    <string name="import_error_drm_protected">Ez a PRC könyv DRM-védett, ezért nem olvasható be.</string>
     <string name="pasted_text_title">Beillesztett szöveg</string>
     <string name="shared_text_title">Megosztott szöveg</string>
     <string name="sample_doc_title">Minta szöveg</string>

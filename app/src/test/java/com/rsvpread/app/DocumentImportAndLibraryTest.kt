@@ -2,13 +2,16 @@ package com.rsvpread.app
 
 import com.rsvpread.app.data.EpubParser
 import com.rsvpread.app.data.FileDocumentLibraryRepository
+import com.rsvpread.app.data.PrcParser
 import com.rsvpread.app.data.ReaderFontSize
 import com.rsvpread.app.data.ReaderPreferences
 import com.rsvpread.app.data.ReaderPreferencesRepository
 import com.rsvpread.app.data.ReaderThemeStyle
 import com.rsvpread.app.data.TxtParser
+import com.rsvpread.app.domain.DocumentImportException
 import com.rsvpread.app.domain.DocumentSection
 import com.rsvpread.app.domain.DocumentSourceType
+import com.rsvpread.app.domain.ImportErrorKind
 import com.rsvpread.app.domain.RsvpTokenizer
 import com.rsvpread.app.domain.StoredDocument
 import com.rsvpread.app.ui.ReaderViewModel
@@ -78,6 +81,48 @@ class DocumentImportAndLibraryTest {
         val tokens = RsvpTokenizer.tokenize(imported.text)
         assertTrue(tokens.any { it.text == "&" })
         assertEquals("Chapter", tokens[imported.sections[1].startWordIndex].text)
+    }
+
+    @Test
+    fun prcParserExtractsTitleChaptersAndLz77CompressedText() {
+        val htmlBody = "<html><body><h1>Els&#337; fejezet</h1><p>Gyors olvas&aacute;s f&oacute;kuszban.</p>" +
+            "<mbp:pagebreak/><h2>M&aacute;sodik fejezet</h2><p>A f&oacute;kusz marad.</p></body></html>"
+        val prcBytes = buildMinimalPrc(
+            bookTitle = "Magyar Könyv",
+            bodyText = htmlBody,
+            compression = 2,
+            encryptionType = 0
+        )
+
+        val imported = PrcParser.parse(ByteArrayInputStream(prcBytes), fallbackTitle = "fallback")
+
+        assertEquals("Magyar Könyv", imported.title)
+        assertEquals(DocumentSourceType.PRC, imported.sourceType)
+        assertEquals(2, imported.sections.size)
+        assertEquals("Első fejezet", imported.sections[0].title)
+        assertEquals("Második fejezet", imported.sections[1].title)
+        assertTrue(imported.text.contains("olvasás fókuszban."))
+        assertTrue(imported.text.contains("A fókusz marad."))
+    }
+
+    @Test
+    fun prcParserRejectsEncryptedDrmFile() {
+        val prcBytes = buildMinimalPrc(
+            bookTitle = "Locked Book",
+            bodyText = "Secret text",
+            compression = 1,
+            encryptionType = 2
+        )
+
+        var caught: DocumentImportException? = null
+        try {
+            PrcParser.parse(ByteArrayInputStream(prcBytes), fallbackTitle = "fallback")
+        } catch (e: DocumentImportException) {
+            caught = e
+        }
+
+        assertNotNull(caught)
+        assertEquals(ImportErrorKind.DRM_PROTECTED, caught!!.kind)
     }
 
     @Test
@@ -224,6 +269,102 @@ class DocumentImportAndLibraryTest {
             }
         }
         return baos.toByteArray()
+    }
+
+    private fun buildMinimalPrc(
+        bookTitle: String,
+        bodyText: String,
+        compression: Int,
+        encryptionType: Int
+    ): ByteArray {
+        val rawBody = bodyText.toByteArray(StandardCharsets.UTF_8)
+        val textRecordBytes = if (compression == 2) compressPalmDocSimple(rawBody) else rawBody
+        val titleBytes = bookTitle.toByteArray(StandardCharsets.UTF_8)
+
+        // Record 0: 16-byte PalmDOC header + 116-byte MOBI header + title
+        val fullNameOffset = 16 + 116
+        val rec0 = ByteArray(fullNameOffset + titleBytes.size)
+        fun putU16(buf: ByteArray, off: Int, v: Int) {
+            buf[off] = ((v ushr 8) and 0xFF).toByte()
+            buf[off + 1] = (v and 0xFF).toByte()
+        }
+        fun putU32(buf: ByteArray, off: Int, v: Int) {
+            buf[off] = ((v ushr 24) and 0xFF).toByte()
+            buf[off + 1] = ((v ushr 16) and 0xFF).toByte()
+            buf[off + 2] = ((v ushr 8) and 0xFF).toByte()
+            buf[off + 3] = (v and 0xFF).toByte()
+        }
+
+        // PalmDOC header
+        putU16(rec0, 0, compression)
+        putU32(rec0, 4, rawBody.size)
+        putU16(rec0, 8, 1) // 1 text record
+        putU16(rec0, 10, 4096)
+        putU16(rec0, 12, encryptionType)
+
+        // MOBI header
+        rec0[16] = 'M'.code.toByte()
+        rec0[17] = 'O'.code.toByte()
+        rec0[18] = 'B'.code.toByte()
+        rec0[19] = 'I'.code.toByte()
+        putU32(rec0, 20, 116)
+        putU32(rec0, 28, 65001) // UTF-8
+        putU32(rec0, 84, fullNameOffset)
+        putU32(rec0, 88, titleBytes.size)
+        System.arraycopy(titleBytes, 0, rec0, fullNameOffset, titleBytes.size)
+
+        // PalmDB header (78 bytes) + 2 record entries (16 bytes) + 2 gap bytes
+        val headerSize = 78 + 2 * 8 + 2
+        val rec0Offset = headerSize
+        val rec1Offset = rec0Offset + rec0.size
+
+        val out = ByteArrayOutputStream()
+        val pdb = ByteArray(78)
+        val dbName = "TestBook".toByteArray(StandardCharsets.ISO_8859_1)
+        System.arraycopy(dbName, 0, pdb, 0, dbName.size)
+        "BOOKMOBI".toByteArray(StandardCharsets.ISO_8859_1).copyInto(pdb, 60)
+        putU16(pdb, 76, 2) // 2 records
+        out.write(pdb)
+
+        val entry0 = ByteArray(8)
+        putU32(entry0, 0, rec0Offset)
+        out.write(entry0)
+
+        val entry1 = ByteArray(8)
+        putU32(entry1, 0, rec1Offset)
+        out.write(entry1)
+
+        out.write(ByteArray(2))
+        out.write(rec0)
+        out.write(textRecordBytes)
+        return out.toByteArray()
+    }
+
+    private fun compressPalmDocSimple(raw: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        var i = 0
+        while (i < raw.size) {
+            val b = raw[i].toInt() and 0xFF
+            // Encode space + printable ASCII as PalmDOC 0xC0..0xFF pair
+            if (b == 0x20 && i + 1 < raw.size) {
+                val next = raw[i + 1].toInt() and 0xFF
+                if (next in 0x40..0x7F) {
+                    out.write(next xor 0x80)
+                    i += 2
+                    continue
+                }
+            }
+            if (b == 0 || b in 0x09..0x7F) {
+                out.write(b)
+                i++
+            } else {
+                // Literal byte run of length 1 for UTF-8 high bytes
+                out.write(1)
+                out.write(b)
+                i++
+            }
+        }
+        return out.toByteArray()
     }
 
     private class InMemoryPrefsRepository : ReaderPreferencesRepository {

@@ -165,6 +165,7 @@ class ReaderViewModel(
                         val errorKind = when (imported.sourceType) {
                             DocumentSourceType.PDF -> ImportErrorKind.EMPTY_PDF
                             DocumentSourceType.EPUB -> ImportErrorKind.EMPTY_EPUB
+                            DocumentSourceType.PRC -> ImportErrorKind.EMPTY_PRC
                             else -> ImportErrorKind.GENERIC
                         }
                         _uiState.update {

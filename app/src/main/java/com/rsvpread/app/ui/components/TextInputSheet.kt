@@ -58,6 +58,9 @@ private val WHITESPACE_REGEX = Regex("\\s+")
 private val IMPORT_MIME_TYPES = arrayOf(
     "application/epub+zip",
     "application/pdf",
+    "application/x-mobipocket-ebook",
+    "application/vnd.palm",
+    "application/octet-stream",
     "text/plain"
 )
 
@@ -217,6 +220,8 @@ internal fun TextInputSheetContent(
             val errorRes = when (importError) {
                 ImportErrorKind.EMPTY_PDF -> R.string.import_error_empty_pdf
                 ImportErrorKind.EMPTY_EPUB -> R.string.import_error_empty_epub
+                ImportErrorKind.EMPTY_PRC -> R.string.import_error_empty_prc
+                ImportErrorKind.DRM_PROTECTED -> R.string.import_error_drm_protected
                 ImportErrorKind.GENERIC -> R.string.import_error_generic
             }
             Surface(
@@ -395,6 +400,7 @@ private fun RecentDocumentRow(
     val typeLabel = when (doc.sourceType) {
         DocumentSourceType.EPUB -> "EPUB"
         DocumentSourceType.PDF -> "PDF"
+        DocumentSourceType.PRC -> "PRC"
         DocumentSourceType.TXT -> "TXT"
         else -> "TEXT"
     }

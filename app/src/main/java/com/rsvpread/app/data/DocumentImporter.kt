@@ -15,8 +15,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.w3c.dom.Element
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.URLDecoder
+import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.zip.ZipInputStream
@@ -47,6 +49,12 @@ class AndroidDocumentImporter(
                     }
                     mimeType.contains("pdf") || lowerName.endsWith(".pdf") -> {
                         PdfParser.parse(context.applicationContext, stream, fallbackTitle)
+                    }
+                    mimeType.contains("mobipocket") ||
+                        mimeType.contains("palm") ||
+                        lowerName.endsWith(".prc") ||
+                        lowerName.endsWith(".mobi") -> {
+                        PrcParser.parse(stream, fallbackTitle)
                     }
                     else -> {
                         TxtParser.parse(stream, fallbackTitle)
@@ -330,53 +338,9 @@ object EpubParser {
         )
     )
 
-    private fun extractHeading(html: String): String? {
-        val bodyOnly = SCRIPT_OR_STYLE_REGEX.replace(html, " ")
-        val headingMatch = HEADING_REGEX.find(bodyOnly)
-        val raw = headingMatch?.groupValues?.get(2)
-            ?: TITLE_REGEX.find(html)?.groupValues?.get(1)
-            ?: return null
-        val cleaned = decodeHtmlEntities(ANY_TAG_REGEX.replace(raw, " "))
-            .replace(MULTI_WHITESPACE_REGEX, " ")
-            .trim()
-        return cleaned.takeIf { it.isNotBlank() }
-    }
+    private fun extractHeading(html: String): String? = HtmlTextCleaner.extractHeading(html)
 
-    internal fun stripHtmlToPlainText(html: String): String {
-        val withoutScripts = SCRIPT_OR_STYLE_REGEX.replace(html, " ")
-        val withSpacing = BLOCK_TAG_REGEX.replace(withoutScripts, " ")
-        val withoutTags = ANY_TAG_REGEX.replace(withSpacing, "")
-        return decodeHtmlEntities(withoutTags)
-            .replace(MULTI_WHITESPACE_REGEX, " ")
-            .trim()
-    }
-
-    private fun decodeHtmlEntities(text: String): String {
-        val basic = text
-            .replace("&nbsp;", " ")
-            .replace("&amp;", "&")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&#39;", "'")
-            .replace("&apos;", "'")
-            .replace("&mdash;", "—")
-            .replace("&ndash;", "–")
-            .replace("&hellip;", "…")
-        return NUMERIC_ENTITY_REGEX.replace(basic) { match ->
-            val raw = match.groupValues[1]
-            val codePoint = if (raw.startsWith("x", ignoreCase = true)) {
-                raw.substring(1).toIntOrNull(16)
-            } else {
-                raw.toIntOrNull(10)
-            }
-            if (codePoint != null && Character.isValidCodePoint(codePoint)) {
-                String(Character.toChars(codePoint))
-            } else {
-                match.value
-            }
-        }
-    }
+    internal fun stripHtmlToPlainText(html: String): String = HtmlTextCleaner.stripHtmlToPlainText(html)
 
     private fun resolveRelativePath(baseDir: String, href: String): String {
         val cleanHref = href.substringBefore('#').substringBefore('?')
@@ -401,6 +365,381 @@ object EpubParser {
 }
 
 private val WORD_SPLIT_REGEX = Regex("\\s+")
+
+internal object HtmlTextCleaner {
+    private val SCRIPT_OR_STYLE_REGEX = Regex(
+        "<(script|style|head)[^>]*>.*?</\\1>",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+    )
+    private val HEADING_REGEX = Regex(
+        "<(h1|h2|h3)[^>]*>(.*?)</\\1>",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+    )
+    private val TITLE_REGEX = Regex(
+        "<title[^>]*>(.*?)</title>",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+    )
+    private val BLOCK_TAG_REGEX = Regex(
+        "</?(p|div|br|li|h1|h2|h3|h4|h5|h6|blockquote|tr|section|article|mbp:pagebreak)[^>]*>",
+        RegexOption.IGNORE_CASE
+    )
+    private val ANY_TAG_REGEX = Regex("<[^>]+>")
+    private val MULTI_WHITESPACE_REGEX = Regex("\\s+")
+    private val NUMERIC_ENTITY_REGEX = Regex("&#(x?[0-9a-fA-F]+);")
+
+    private val NAMED_ENTITIES = mapOf(
+        "&nbsp;" to " ",
+        "&amp;" to "&",
+        "&lt;" to "<",
+        "&gt;" to ">",
+        "&quot;" to "\"",
+        "&#39;" to "'",
+        "&apos;" to "'",
+        "&mdash;" to "—",
+        "&ndash;" to "–",
+        "&hellip;" to "…",
+        "&laquo;" to "«",
+        "&raquo;" to "»",
+        "&ldquo;" to "“",
+        "&rdquo;" to "”",
+        "&lsquo;" to "‘",
+        "&rsquo;" to "’",
+        "&aacute;" to "á", "&Aacute;" to "Á",
+        "&eacute;" to "é", "&Eacute;" to "É",
+        "&iacute;" to "í", "&Iacute;" to "Í",
+        "&oacute;" to "ó", "&Oacute;" to "Ó",
+        "&ouml;" to "ö", "&Ouml;" to "Ö",
+        "&uacute;" to "ú", "&Uacute;" to "Ú",
+        "&uuml;" to "ü", "&Uuml;" to "Ü"
+    )
+
+    fun extractHeading(html: String): String? {
+        val bodyOnly = SCRIPT_OR_STYLE_REGEX.replace(html, " ")
+        val headingMatch = HEADING_REGEX.find(bodyOnly)
+        val raw = headingMatch?.groupValues?.get(2)
+            ?: TITLE_REGEX.find(html)?.groupValues?.get(1)
+            ?: return null
+        val cleaned = decodeHtmlEntities(ANY_TAG_REGEX.replace(raw, " "))
+            .replace(MULTI_WHITESPACE_REGEX, " ")
+            .trim()
+        return cleaned.takeIf { it.isNotBlank() }
+    }
+
+    fun stripHtmlToPlainText(html: String): String {
+        val withoutScripts = SCRIPT_OR_STYLE_REGEX.replace(html, " ")
+        val withSpacing = BLOCK_TAG_REGEX.replace(withoutScripts, " ")
+        val withoutTags = ANY_TAG_REGEX.replace(withSpacing, "")
+        return decodeHtmlEntities(withoutTags)
+            .replace(MULTI_WHITESPACE_REGEX, " ")
+            .trim()
+    }
+
+    fun decodeHtmlEntities(text: String): String {
+        var result = text
+        for ((entity, replacement) in NAMED_ENTITIES) {
+            if (result.contains(entity)) {
+                result = result.replace(entity, replacement)
+            }
+        }
+        return NUMERIC_ENTITY_REGEX.replace(result) { match ->
+            val raw = match.groupValues[1]
+            val codePoint = if (raw.startsWith("x", ignoreCase = true)) {
+                raw.substring(1).toIntOrNull(16)
+            } else {
+                raw.toIntOrNull(10)
+            }
+            if (codePoint != null && Character.isValidCodePoint(codePoint)) {
+                String(Character.toChars(codePoint))
+            } else {
+                match.value
+            }
+        }
+    }
+}
+
+object PrcParser {
+    private const val PALMDB_HEADER_SIZE = 78
+    private const val COMPRESSION_NONE = 1
+    private const val COMPRESSION_PALMDOC = 2
+    private const val ENCODING_UTF8 = 65001
+    private const val ENCODING_CP1252 = 1252
+
+    private val PAGEBREAK_REGEX = Regex(
+        "<mbp:pagebreak[^>]*/?>",
+        RegexOption.IGNORE_CASE
+    )
+    private val HTML_TAG_DETECT_REGEX = Regex(
+        "<(html|body|p|div|h1|h2|h3|br|mbp:pagebreak)[\\s>/]",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun parse(inputStream: InputStream, fallbackTitle: String): ImportedDocument {
+        val data = inputStream.readBytes()
+        if (data.size < PALMDB_HEADER_SIZE + 8) {
+            throw DocumentImportException(ImportErrorKind.EMPTY_PRC, "File too small to be a PRC archive")
+        }
+
+        val dbName = readNullTerminatedString(data, 0, 32)
+        val numRecords = readUInt16BE(data, 76)
+        val recordTableEnd = PALMDB_HEADER_SIZE + numRecords * 8
+        if (numRecords < 2 || recordTableEnd > data.size) {
+            throw DocumentImportException(ImportErrorKind.EMPTY_PRC, "Invalid PalmDB record table")
+        }
+
+        val offsets = IntArray(numRecords) { idx ->
+            readUInt32BE(data, PALMDB_HEADER_SIZE + idx * 8).toInt()
+        }
+
+        val rec0Start = offsets[0]
+        val rec0End = offsets[1].coerceAtMost(data.size)
+        if (rec0Start < 0 || rec0End - rec0Start < 16 || rec0End > data.size) {
+            throw DocumentImportException(ImportErrorKind.EMPTY_PRC, "Invalid PalmDOC header record")
+        }
+
+        val compression = readUInt16BE(data, rec0Start)
+        val expectedTextLength = readUInt32BE(data, rec0Start + 4).toInt()
+        val textRecordCount = readUInt16BE(data, rec0Start + 8)
+            .coerceAtMost(numRecords - 1)
+        val encryptionType = readUInt16BE(data, rec0Start + 12)
+
+        if (encryptionType != 0) {
+            throw DocumentImportException(ImportErrorKind.DRM_PROTECTED, "Encrypted PRC/MOBI file")
+        }
+        if (compression != COMPRESSION_NONE && compression != COMPRESSION_PALMDOC) {
+            throw DocumentImportException(
+                ImportErrorKind.EMPTY_PRC,
+                "Unsupported PRC compression type: $compression"
+            )
+        }
+        if (textRecordCount <= 0) {
+            throw DocumentImportException(ImportErrorKind.EMPTY_PRC, "No text records found in PRC")
+        }
+
+        var charset: Charset = StandardCharsets.UTF_8
+        var mobiTitle: String? = null
+        var extraDataFlags = 0
+
+        if (rec0End - rec0Start >= 24 &&
+            data[rec0Start + 16] == 'M'.code.toByte() &&
+            data[rec0Start + 17] == 'O'.code.toByte() &&
+            data[rec0Start + 18] == 'B'.code.toByte() &&
+            data[rec0Start + 19] == 'I'.code.toByte()
+        ) {
+            val mobiHeaderLen = readUInt32BE(data, rec0Start + 20).toInt()
+            if (rec0End - rec0Start >= 32) {
+                val encodingCode = readUInt32BE(data, rec0Start + 28).toInt()
+                charset = when (encodingCode) {
+                    ENCODING_UTF8 -> StandardCharsets.UTF_8
+                    ENCODING_CP1252 -> runCatching { Charset.forName("windows-1252") }
+                        .getOrDefault(StandardCharsets.ISO_8859_1)
+                    else -> StandardCharsets.UTF_8
+                }
+            }
+            if (rec0End - rec0Start >= 92) {
+                val fullNameOffset = readUInt32BE(data, rec0Start + 84).toInt()
+                val fullNameLength = readUInt32BE(data, rec0Start + 88).toInt()
+                val absStart = rec0Start + fullNameOffset
+                if (fullNameOffset > 0 && fullNameLength > 0 && absStart + fullNameLength <= rec0End) {
+                    mobiTitle = String(data, absStart, fullNameLength, charset).trim()
+                }
+            }
+            if (mobiHeaderLen >= 228 && rec0End - rec0Start >= 244) {
+                extraDataFlags = readUInt16BE(data, rec0Start + 242)
+            }
+        }
+
+        val rawOutput = ByteArrayOutputStream(expectedTextLength.coerceIn(1024, 4_194_304))
+        for (recIdx in 1..textRecordCount) {
+            val start = offsets[recIdx]
+            val end = if (recIdx + 1 < numRecords) offsets[recIdx + 1] else data.size
+            if (start < 0 || end <= start || end > data.size) continue
+
+            val trimmedEnd = stripTrailingExtraData(data, start, end, extraDataFlags)
+            if (trimmedEnd <= start) continue
+
+            when (compression) {
+                COMPRESSION_NONE -> rawOutput.write(data, start, trimmedEnd - start)
+                COMPRESSION_PALMDOC -> decompressPalmDoc(data, start, trimmedEnd, rawOutput)
+            }
+        }
+
+        val decompressedBytes = rawOutput.toByteArray()
+        val effectiveLen = if (expectedTextLength in 1..decompressedBytes.size) {
+            expectedTextLength
+        } else {
+            decompressedBytes.size
+        }
+        val decoded = String(decompressedBytes, 0, effectiveLen, charset)
+            .replace("\u0000", "")
+            .trim()
+
+        if (decoded.isBlank()) {
+            throw DocumentImportException(ImportErrorKind.EMPTY_PRC, "Decoded PRC text is empty")
+        }
+
+        val title = mobiTitle?.takeIf { it.isNotBlank() }
+            ?: dbName.takeIf { it.isNotBlank() }
+            ?: fallbackTitle
+
+        val isHtml = HTML_TAG_DETECT_REGEX.containsMatchIn(decoded)
+        if (!isHtml) {
+            if (countWords(decoded) == 0) {
+                throw DocumentImportException(ImportErrorKind.EMPTY_PRC, "No readable words in PRC")
+            }
+            return ImportedDocument(
+                title = title,
+                text = decoded,
+                sourceType = DocumentSourceType.PRC,
+                sections = emptyList()
+            )
+        }
+
+        val chunks = PAGEBREAK_REGEX.split(decoded)
+        val combinedText = StringBuilder()
+        val sections = mutableListOf<DocumentSection>()
+        var runningWordCount = 0
+        var chapterCounter = 1
+
+        for (chunk in chunks) {
+            val plain = HtmlTextCleaner.stripHtmlToPlainText(chunk)
+            val words = countWords(plain)
+            if (words > 0) {
+                val chapterTitle = HtmlTextCleaner.extractHeading(chunk) ?: "Chapter $chapterCounter"
+                sections.add(
+                    DocumentSection(
+                        title = chapterTitle.take(64),
+                        startWordIndex = runningWordCount
+                    )
+                )
+                if (combinedText.isNotEmpty()) {
+                    combinedText.append('\n')
+                }
+                combinedText.append(plain)
+                runningWordCount += words
+                chapterCounter++
+            }
+        }
+
+        if (runningWordCount == 0) {
+            throw DocumentImportException(ImportErrorKind.EMPTY_PRC, "No readable words in PRC HTML")
+        }
+
+        return ImportedDocument(
+            title = title,
+            text = combinedText.toString(),
+            sourceType = DocumentSourceType.PRC,
+            sections = if (sections.size > 1) sections else emptyList()
+        )
+    }
+
+    internal fun decompressPalmDoc(
+        src: ByteArray,
+        start: Int,
+        end: Int,
+        out: ByteArrayOutputStream
+    ) {
+        val recordOut = ByteArrayOutputStream((end - start) * 2)
+        var i = start
+        while (i < end) {
+            val b = src[i++].toInt() and 0xFF
+            when {
+                b == 0 || b in 0x09..0x7F -> {
+                    recordOut.write(b)
+                }
+                b in 0x01..0x08 -> {
+                    val count = b.coerceAtMost(end - i)
+                    recordOut.write(src, i, count)
+                    i += count
+                }
+                b in 0x80..0xBF -> {
+                    if (i >= end) break
+                    val next = src[i++].toInt() and 0xFF
+                    val pair = ((b shl 8) or next) and 0x3FFF
+                    val distance = pair ushr 3
+                    val length = (pair and 0x07) + 3
+                    val current = recordOut.toByteArray()
+                    if (distance in 1..current.size) {
+                        var copyPos = current.size - distance
+                        repeat(length) {
+                            val byteVal = if (copyPos < current.size) {
+                                current[copyPos]
+                            } else {
+                                recordOut.toByteArray()[copyPos]
+                            }
+                            recordOut.write(byteVal.toInt() and 0xFF)
+                            copyPos++
+                        }
+                    }
+                }
+                else -> { // 0xC0..0xFF -> space + (b xor 0x80)
+                    recordOut.write(0x20)
+                    recordOut.write(b xor 0x80)
+                }
+            }
+        }
+        out.write(recordOut.toByteArray())
+    }
+
+    private fun stripTrailingExtraData(
+        data: ByteArray,
+        start: Int,
+        end: Int,
+        extraDataFlags: Int
+    ): Int {
+        var trimmedEnd = end
+        var flags = extraDataFlags ushr 1
+        while (flags != 0 && trimmedEnd > start) {
+            if ((flags and 1) != 0) {
+                val trailingSize = readBackwardVarInt(data, start, trimmedEnd)
+                if (trailingSize in 1..(trimmedEnd - start)) {
+                    trimmedEnd -= trailingSize
+                }
+            }
+            flags = flags ushr 1
+        }
+        if ((extraDataFlags and 1) != 0 && trimmedEnd > start) {
+            val overlap = (data[trimmedEnd - 1].toInt() and 0x03) + 1
+            if (overlap <= trimmedEnd - start) {
+                trimmedEnd -= overlap
+            }
+        }
+        return trimmedEnd
+    }
+
+    private fun readBackwardVarInt(data: ByteArray, start: Int, end: Int): Int {
+        var value = 0
+        var shift = 0
+        var pos = end - 1
+        var bytesRead = 0
+        while (pos >= start && bytesRead < 4) {
+            val b = data[pos].toInt() and 0xFF
+            value = value or ((b and 0x7F) shl shift)
+            shift += 7
+            bytesRead++
+            if ((b and 0x80) != 0) break
+            pos--
+        }
+        return value
+    }
+
+    private fun readUInt16BE(data: ByteArray, offset: Int): Int =
+        ((data[offset].toInt() and 0xFF) shl 8) or (data[offset + 1].toInt() and 0xFF)
+
+    private fun readUInt32BE(data: ByteArray, offset: Int): Long =
+        ((data[offset].toLong() and 0xFF) shl 24) or
+            ((data[offset + 1].toLong() and 0xFF) shl 16) or
+            ((data[offset + 2].toLong() and 0xFF) shl 8) or
+            (data[offset + 3].toLong() and 0xFF)
+
+    private fun readNullTerminatedString(data: ByteArray, offset: Int, maxLen: Int): String {
+        val limit = (offset + maxLen).coerceAtMost(data.size)
+        var end = offset
+        while (end < limit && data[end] != 0.toByte()) {
+            end++
+        }
+        return String(data, offset, end - offset, StandardCharsets.ISO_8859_1).trim()
+    }
+}
 
 private fun countWords(text: String): Int {
     val trimmed = text.trim()

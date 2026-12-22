@@ -6,7 +6,8 @@ enum class DocumentSourceType {
     SHARED,
     TXT,
     EPUB,
-    PDF
+    PDF,
+    PRC
 }
 
 data class DocumentSection(
@@ -53,7 +54,9 @@ data class StoredDocument(
 enum class ImportErrorKind {
     GENERIC,
     EMPTY_PDF,
-    EMPTY_EPUB
+    EMPTY_EPUB,
+    EMPTY_PRC,
+    DRM_PROTECTED
 }
 
 class DocumentImportException(
