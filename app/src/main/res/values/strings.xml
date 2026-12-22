@@ -5,7 +5,7 @@
     <string name="time_remaining_seconds">%1$ds left</string>
     <string name="time_remaining_minutes">%1$dm %2$ds left</string>
     <string name="wpm_value">%1$d WPM</string>
-    <string name="action_paste_text">Paste text</string>
+    <string name="action_paste_text">Open / Paste</string>
     <string name="action_settings">Settings</string>
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
@@ -22,6 +22,20 @@
     <string name="input_sheet_clear">Clear</string>
     <string name="input_sheet_start">Start reading</string>
     <string name="input_sheet_word_count">%1$d words</string>
+    <string name="input_sheet_import_file">Import EPUB, PDF or TXT</string>
+    <string name="input_sheet_recent_title">Recent documents</string>
+    <string name="input_sheet_recent_progress">%1$d%% · %2$d words</string>
+    <string name="input_sheet_importing">Importing document…</string>
+    <string name="import_error_generic">Could not read this file. Try another EPUB, PDF, or TXT document.</string>
+    <string name="import_error_empty_pdf">No extractable text found in this PDF (it may be scanned images or encrypted).</string>
+    <string name="import_error_empty_epub">No readable text found in this EPUB archive.</string>
+    <string name="pasted_text_title">Pasted text</string>
+    <string name="shared_text_title">Shared text</string>
+    <string name="sample_doc_title">Sample text</string>
+    <string name="action_chapters">Chapters</string>
+    <string name="chapters_sheet_title">Chapters &amp; Pages</string>
+    <string name="chapters_word_position">Word %1$d</string>
+    <string name="progress_seek_description">Reading progress</string>
 
     <string name="settings_title">Reading Settings</string>
     <string name="settings_theme_label">Theme</string>

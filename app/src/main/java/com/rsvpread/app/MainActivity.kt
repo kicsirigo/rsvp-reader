@@ -1,6 +1,8 @@
 package com.rsvpread.app
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -13,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rsvpread.app.domain.DocumentSourceType
 import com.rsvpread.app.ui.ReaderScreen
 import com.rsvpread.app.ui.ReaderViewModel
 import com.rsvpread.app.ui.theme.ReaderTheme
@@ -22,7 +25,8 @@ class MainActivity : ComponentActivity() {
     private val viewModel: ReaderViewModel by viewModels {
         ReaderViewModel.factory(
             context = applicationContext,
-            sampleText = getString(R.string.sample_text)
+            sampleText = getString(R.string.sample_text),
+            defaultPastedTitle = getString(R.string.pasted_text_title)
         )
     }
 
@@ -31,7 +35,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         if (savedInstanceState == null) {
-            handleShareIntent(intent)
+            handleIncomingIntent(intent)
         }
 
         setContent {
@@ -73,10 +77,23 @@ class MainActivity : ComponentActivity() {
                     onRestart = viewModel::restart,
                     onStepBack = { viewModel.stepBy(-10) },
                     onStepForward = { viewModel.stepBy(10) },
+                    onSeekToProgress = viewModel::seekToProgress,
                     onWpmChange = viewModel::setWpm,
                     onOpenInputSheet = viewModel::openInputSheet,
                     onCloseInputSheet = viewModel::closeInputSheet,
-                    onLoadText = { text -> viewModel.loadText(text, autoPlay = false) },
+                    onLoadText = { text ->
+                        viewModel.loadText(
+                            raw = text,
+                            autoPlay = false,
+                            title = getString(R.string.pasted_text_title),
+                            sourceType = DocumentSourceType.PASTED
+                        )
+                    },
+                    onImportUri = viewModel::importUri,
+                    onOpenRecentDocument = viewModel::openRecentDocument,
+                    onOpenChaptersSheet = viewModel::openChaptersSheet,
+                    onCloseChaptersSheet = viewModel::closeChaptersSheet,
+                    onJumpToSection = viewModel::jumpToSection,
                     onOpenSettingsSheet = viewModel::openSettingsSheet,
                     onCloseSettingsSheet = viewModel::closeSettingsSheet,
                     onSelectTheme = viewModel::setThemeStyle,
@@ -91,13 +108,42 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleShareIntent(intent)
+        handleIncomingIntent(intent)
     }
 
-    private fun handleShareIntent(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_SEND) return
-        if (intent.type?.startsWith("text/") != true) return
-        val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() } ?: return
-        viewModel.loadText(sharedText, autoPlay = false)
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        when (intent.action) {
+            Intent.ACTION_VIEW -> {
+                val uri = intent.data ?: return
+                viewModel.importUri(uri)
+            }
+            Intent.ACTION_SEND -> {
+                val streamUri = extractStreamUri(intent)
+                if (streamUri != null) {
+                    viewModel.importUri(streamUri)
+                    return
+                }
+                if (intent.type?.startsWith("text/") == true) {
+                    val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+                        ?.takeIf { it.isNotBlank() }
+                        ?: return
+                    viewModel.loadText(
+                        raw = sharedText,
+                        autoPlay = false,
+                        title = getString(R.string.shared_text_title),
+                        sourceType = DocumentSourceType.SHARED
+                    )
+                }
+            }
+        }
     }
+
+    @Suppress("DEPRECATION")
+    private fun extractStreamUri(intent: Intent): Uri? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        }
 }

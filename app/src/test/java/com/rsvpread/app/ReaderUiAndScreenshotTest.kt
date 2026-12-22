@@ -19,7 +19,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.rsvpread.app.data.ReaderFontSize
 import com.rsvpread.app.data.ReaderThemeStyle
+import com.rsvpread.app.domain.DocumentSection
+import com.rsvpread.app.domain.DocumentSourceType
+import com.rsvpread.app.domain.RecentDocumentSummary
 import com.rsvpread.app.domain.RsvpTokenizer
+import kotlin.math.roundToInt
 import com.rsvpread.app.ui.ReaderScreen
 import com.rsvpread.app.ui.ReaderUiState
 import com.rsvpread.app.ui.theme.ReaderTheme
@@ -91,6 +95,11 @@ class ReaderUiAndScreenshotTest {
                     val next = (state.currentIndex + 10).coerceAtMost((state.tokens.size - 1).coerceAtLeast(0))
                     onStateChange(state.copy(currentIndex = next))
                 },
+                onSeekToProgress = { fraction ->
+                    val maxIdx = (state.tokens.size - 1).coerceAtLeast(0)
+                    val target = (maxIdx * fraction.coerceIn(0f, 1f)).roundToInt().coerceIn(0, maxIdx)
+                    onStateChange(state.copy(currentIndex = target))
+                },
                 onWpmChange = { wpm -> onStateChange(state.copy(wpm = wpm)) },
                 onOpenInputSheet = {
                     onStateChange(state.copy(isPlaying = false, isWarmingUp = false, isInputSheetOpen = true))
@@ -106,6 +115,23 @@ class ReaderUiAndScreenshotTest {
                             isPlaying = false,
                             isWarmingUp = false,
                             isInputSheetOpen = false
+                        )
+                    )
+                },
+                onImportUri = {},
+                onOpenRecentDocument = {},
+                onOpenChaptersSheet = {
+                    onStateChange(state.copy(isPlaying = false, isWarmingUp = false, isChaptersSheetOpen = true))
+                },
+                onCloseChaptersSheet = {
+                    onStateChange(state.copy(isChaptersSheetOpen = false))
+                },
+                onJumpToSection = { section ->
+                    val maxIdx = (state.tokens.size - 1).coerceAtLeast(0)
+                    onStateChange(
+                        state.copy(
+                            currentIndex = section.startWordIndex.coerceIn(0, maxIdx),
+                            isChaptersSheetOpen = false
                         )
                     )
                 },
@@ -274,7 +300,60 @@ class ReaderUiAndScreenshotTest {
     }
 
     @Test
+    fun chaptersSheet_opensAndJumpsToSelectedSection() {
+        val sections = listOf(
+            DocumentSection("Chapter 1 · Foundations", 0),
+            DocumentSection("Chapter 2 · Rhythm", 25)
+        )
+        var state by mutableStateOf(
+            ReaderUiState(
+                tokens = sampleTokens,
+                currentIndex = 0,
+                documentTitle = "Deep Focus",
+                documentSourceType = DocumentSourceType.EPUB,
+                sections = sections
+            )
+        )
+
+        composeTestRule.setContent {
+            ReaderTestHost(state = state, onStateChange = { state = it })
+        }
+
+        composeTestRule.onNodeWithTag("btn_open_chapters").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("chapters_sheet").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("chapter_item_1").performClick()
+        composeTestRule.waitForIdle()
+
+        assertFalse(state.isChaptersSheetOpen)
+        assertEquals(25, state.currentIndex)
+    }
+
+    @Test
     fun captureAllScreenshots_fullWindowConsistentSize() {
+        val sampleSections = listOf(
+            DocumentSection("Chapter 1 · Focus", 0),
+            DocumentSection("Chapter 2 · Rhythm", 28)
+        )
+        val sampleRecent = listOf(
+            RecentDocumentSummary(
+                id = "1",
+                title = "Deep Focus.epub",
+                sourceType = DocumentSourceType.EPUB,
+                wordCount = 42800,
+                currentIndex = 12840,
+                lastOpenedAt = 2000L
+            ),
+            RecentDocumentSummary(
+                id = "2",
+                title = "Cognitive Load Notes.pdf",
+                sourceType = DocumentSourceType.PDF,
+                wordCount = 6420,
+                currentIndex = 2890,
+                lastOpenedAt = 1000L
+            )
+        )
         var state by mutableStateOf(
             ReaderUiState(
                 tokens = sampleTokens,
@@ -285,7 +364,11 @@ class ReaderUiAndScreenshotTest {
                 isWarmingUp = false,
                 themeStyle = ReaderThemeStyle.TOKYO_NIGHT,
                 pureAmoled = false,
-                fontSize = ReaderFontSize.MEDIUM
+                fontSize = ReaderFontSize.MEDIUM,
+                documentTitle = "Deep Focus",
+                documentSourceType = DocumentSourceType.EPUB,
+                sections = sampleSections,
+                recentDocuments = sampleRecent
             )
         )
 

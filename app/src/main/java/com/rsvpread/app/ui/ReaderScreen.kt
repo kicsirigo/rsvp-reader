@@ -1,5 +1,6 @@
 package com.rsvpread.app.ui
 
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -34,10 +35,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rsvpread.app.R
 import com.rsvpread.app.data.ReaderFontSize
 import com.rsvpread.app.data.ReaderThemeStyle
+import com.rsvpread.app.domain.DocumentSection
+import com.rsvpread.app.ui.components.ChaptersSheet
 import com.rsvpread.app.ui.components.ControlsBar
 import com.rsvpread.app.ui.components.OrpWordDisplay
 import com.rsvpread.app.ui.components.ReaderIcons
@@ -53,10 +57,16 @@ fun ReaderScreen(
     onRestart: () -> Unit,
     onStepBack: () -> Unit,
     onStepForward: () -> Unit,
+    onSeekToProgress: (Float) -> Unit,
     onWpmChange: (Int) -> Unit,
     onOpenInputSheet: () -> Unit,
     onCloseInputSheet: () -> Unit,
     onLoadText: (String) -> Unit,
+    onImportUri: (Uri) -> Unit,
+    onOpenRecentDocument: (String) -> Unit,
+    onOpenChaptersSheet: () -> Unit,
+    onCloseChaptersSheet: () -> Unit,
+    onJumpToSection: (DocumentSection) -> Unit,
     onOpenSettingsSheet: () -> Unit,
     onCloseSettingsSheet: () -> Unit,
     onSelectTheme: (ReaderThemeStyle) -> Unit,
@@ -94,8 +104,10 @@ fun ReaderScreen(
                 .padding(horizontal = 22.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top bar: reading progress + time remaining + paste/settings actions
+            // Top bar: reading progress + document title + paste/import + settings actions
             ReaderTopBar(
+                documentTitle = uiState.documentTitle,
+                currentSectionTitle = uiState.currentSectionTitle,
                 wordCount = uiState.tokens.size,
                 currentIndex = uiState.currentIndex,
                 remainingSeconds = uiState.remainingSeconds,
@@ -130,10 +142,13 @@ fun ReaderScreen(
                 isPlaying = uiState.isPlaying,
                 wpm = uiState.wpm,
                 hasTokens = uiState.tokens.isNotEmpty(),
+                hasSections = uiState.sections.isNotEmpty(),
                 onTogglePlayPause = onTogglePlayPause,
                 onRestart = onRestart,
                 onStepBack = onStepBack,
                 onStepForward = onStepForward,
+                onSeekToProgress = onSeekToProgress,
+                onOpenChaptersSheet = onOpenChaptersSheet,
                 onWpmChange = onWpmChange,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -145,8 +160,23 @@ fun ReaderScreen(
 
     if (uiState.isInputSheetOpen) {
         TextInputSheet(
+            recentDocuments = uiState.recentDocuments,
+            isImporting = uiState.isImporting,
+            importError = uiState.importError,
             onDismiss = onCloseInputSheet,
-            onStartReading = onLoadText
+            onStartReading = onLoadText,
+            onImportUri = onImportUri,
+            onOpenRecentDocument = onOpenRecentDocument
+        )
+    }
+
+    if (uiState.isChaptersSheetOpen && uiState.sections.isNotEmpty()) {
+        ChaptersSheet(
+            documentTitle = uiState.documentTitle,
+            sections = uiState.sections,
+            currentSectionIndex = uiState.currentSectionIndex,
+            onSelectSection = onJumpToSection,
+            onDismiss = onCloseChaptersSheet
         )
     }
 
@@ -167,6 +197,8 @@ fun ReaderScreen(
 
 @Composable
 private fun ReaderTopBar(
+    documentTitle: String?,
+    currentSectionTitle: String?,
     wordCount: Int,
     currentIndex: Int,
     remainingSeconds: Int,
@@ -186,8 +218,24 @@ private fun ReaderTopBar(
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
+            if (!documentTitle.isNullOrBlank()) {
+                val subtitle = if (!currentSectionTitle.isNullOrBlank()) {
+                    "$documentTitle · $currentSectionTitle"
+                } else {
+                    documentTitle
+                }
+                Text(
+                    text = subtitle,
+                    modifier = Modifier.testTag("document_title"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.accentText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
             Text(
                 text = stringResource(R.string.word_progress, displayedWord, wordCount),
                 modifier = Modifier.testTag("word_progress"),
@@ -263,7 +311,7 @@ private fun ReaderTopBar(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        imageVector = ReaderIcons.Paste,
+                        imageVector = ReaderIcons.FileImport,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                         tint = palette.accentText
@@ -287,11 +335,14 @@ private fun ReaderTopBar(
                 contentColor = palette.textPrimary,
                 border = BorderStroke(1.dp, palette.borderSubtle.copy(alpha = 0.65f))
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         imageVector = ReaderIcons.Settings,
                         contentDescription = null,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }

@@ -5,7 +5,7 @@
     <string name="time_remaining_seconds">%1$d mp hátra</string>
     <string name="time_remaining_minutes">%1$d p %2$d mp hátra</string>
     <string name="wpm_value">%1$d WPM</string>
-    <string name="action_paste_text">Szöveg bevitele</string>
+    <string name="action_paste_text">Fájl / szöveg</string>
     <string name="action_settings">Beállítások</string>
     <string name="action_play">Lejátszás</string>
     <string name="action_pause">Szünet</string>
@@ -22,6 +22,20 @@
     <string name="input_sheet_clear">Törlés</string>
     <string name="input_sheet_start">Olvasás indítása</string>
     <string name="input_sheet_word_count">%1$d szó</string>
+    <string name="input_sheet_import_file">EPUB, PDF vagy TXT importálása</string>
+    <string name="input_sheet_recent_title">Legutóbbi dokumentumok</string>
+    <string name="input_sheet_recent_progress">%1$d%% · %2$d szó</string>
+    <string name="input_sheet_importing">Dokumentum feldolgozása…</string>
+    <string name="import_error_generic">Nem sikerült beolvasni a fájlt. Próbálj másik EPUB, PDF vagy TXT dokumentumot.</string>
+    <string name="import_error_empty_pdf">Nem található kinyerhető szöveg a PDF-ben (lehet szkennelt kép vagy jelszóval védett).</string>
+    <string name="import_error_empty_epub">Nem található olvasható szöveg ebben az EPUB fájlban.</string>
+    <string name="pasted_text_title">Beillesztett szöveg</string>
+    <string name="shared_text_title">Megosztott szöveg</string>
+    <string name="sample_doc_title">Minta szöveg</string>
+    <string name="action_chapters">Fejezetek</string>
+    <string name="chapters_sheet_title">Fejezetek és oldalak</string>
+    <string name="chapters_word_position">%1$d. szó</string>
+    <string name="progress_seek_description">Olvasási haladás</string>
 
     <string name="settings_title">Olvasási beállítások</string>
     <string name="settings_theme_label">Téma</string>

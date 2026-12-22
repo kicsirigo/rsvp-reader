@@ -5,11 +5,11 @@
 **Native Android Rapid Serial Visual Presentation (RSVP) Speed Reader**  
 *Zero Tracking • ORP Focal Alignment • Focus Mode • AMOLED Optimized*
 
-[![Version](https://img.shields.io/badge/Version-v1.0.0-7AA2F7?style=for-the-badge&logo=github&logoColor=white)](#build--test)
+[![Version](https://img.shields.io/badge/Version-v1.1.0-7AA2F7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/kicsirigo/rsvp-reader/releases/latest)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9336)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
-[![Tests](https://img.shields.io/badge/Tests-18%20Passing-2EA043?style=for-the-badge&logo=checkmarx&logoColor=white)](#build--test)
+[![Tests](https://img.shields.io/badge/Tests-23%20Passing-2EA043?style=for-the-badge&logo=checkmarx&logoColor=white)](#build--test)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Permissions-0F172A?style=for-the-badge&logo=shield&logoColor=white)](#privacy)
 
 </div>
@@ -42,6 +42,9 @@ With **zero permissions, zero network calls, zero ads, and zero telemetry**, RSV
 
 ## Key Features
 
+- **EPUB, PDF & TXT Import** — Open DRM-free `.epub` books (native ZIP/OPF spine parser with chapter extraction), `.pdf` documents (offline `pdfbox-android` page-by-page extraction), and `.txt` files via Android's document picker or `ACTION_VIEW` / `ACTION_SEND` intents.
+- **Resume Reading & Recent Documents** — Automatically persists your reading position locally and keeps your last **5 documents** with progress percentages for 1-tap resume across app restarts.
+- **Scrubbable Progress Bar & Chapters / Pages Jump** — Tap or drag the progress bar to seek anywhere instantly, or open the **Chapters & Pages** sheet to jump directly between EPUB chapters or PDF pages.
 - **Optimal Recognition Point (ORP) Alignment** — Punctuation-aware ORP calculation highlights the focal letter in coral (`#F7768E` / `#EB6F92`) locked directly between top and bottom reticle ticks so words never jitter horizontally.
 - **Natural Cadence & Punctuation Pauses** — Automatic timing multipliers pause naturally at sentence endings (`2.0×` for `. ! ?`), clauses (`1.4×` for `, ; :`), and long words (`1.25×` for 10+ characters).
 - **15-Word Gentle Warm-Up Ramp** — Starts playback at `60%` of your target WPM and smoothly ramps up to `100%` over the first 15 words (with a live *Warm-up* badge, toggleable in Settings).
@@ -95,7 +98,7 @@ app/src/main/java/com/rsvpread/app/
 
 ### Commands
 ```bash
-# Run all 18 unit, Compose UI & Robolectric screenshot tests
+# Run all 23 unit, Compose UI & Robolectric screenshot tests
 ./gradlew testDebugUnitTest
 
 # Run Android Lint checks (including translation parity)
@@ -109,10 +112,11 @@ app/src/main/java/com/rsvpread/app/
 ```
 
 ### Automated Test Coverage
-The test suite includes **18 automated tests** across 3 suites:
+The test suite includes **23 automated tests** across 4 suites:
 - **`RsvpTokenizerTest`** — Punctuation-aware ORP alignment, timing multipliers (`.!?`, `,;:`, long words), 15-word warm-up ramp math, and remaining time estimation.
 - **`ReaderViewModelTest`** — DataStore hydration without clobbering tokens/index, warm-up playback loop, live WPM updates & clamping, `±10` navigation, restart, and preference persistence.
-- **`ReaderUiAndScreenshotTest`** — Robolectric Compose UI flows (initial render, play/pause + Focus Mode warm-up badge, `±10` stepping & restart, Settings theme/AMOLED/size switching, Text Input custom text loading) plus full-window visual screenshot verification.
+- **`DocumentImportAndLibraryTest`** — Native EPUB ZIP/OPF parsing & chapter indexing, TXT parsing, max-5 recent document persistence & eviction, progress seeking, chapter jumping, and resume-on-restart.
+- **`ReaderUiAndScreenshotTest`** — Robolectric Compose UI flows (initial render, play/pause + Focus Mode warm-up badge, `±10` stepping & restart, Chapters sheet jump, Settings theme/AMOLED/size switching, Text Input custom text loading) plus full-window visual screenshot verification.
 
 ---
 
@@ -120,5 +124,5 @@ The test suite includes **18 automated tests** across 3 suites:
 
 **RSVP Read requires zero Android permissions.**
 - No internet access, no analytics, no crash reporters, and no ads.
-- Text you paste or share stays strictly in memory for the current reading session.
+- Recent documents (up to 5) and reading progress are stored strictly on-device in app-private storage, never uploaded anywhere.
 - Reading preferences (WPM, theme, Pure AMOLED, warm-up toggle, word size) are stored locally on-device using **Jetpack DataStore**.
