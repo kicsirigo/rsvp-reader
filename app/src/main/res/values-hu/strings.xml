@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RSVP Read</string>
+    <string name="word_progress">%1$d / %2$d szó</string>
+    <string name="time_remaining_seconds">%1$d mp hátra</string>
+    <string name="time_remaining_minutes">%1$d p %2$d mp hátra</string>
+    <string name="wpm_value">%1$d WPM</string>
+    <string name="action_paste_text">Szöveg bevitele</string>
+    <string name="action_settings">Beállítások</string>
+    <string name="action_play">Lejátszás</string>
+    <string name="action_pause">Szünet</string>
+    <string name="action_restart">Újrakezdés</string>
+    <string name="action_jump_back">10 szó vissza</string>
+    <string name="action_jump_forward">10 szó előre</string>
+    <string name="tap_to_play_hint">Koppints a szóra a lejátszáshoz vagy szünethez</string>
+    <string name="warmup_active_badge">Bemelegítés</string>
+    <string name="empty_reader_prompt">Illessz be szöveget az olvasáshoz</string>
+
+    <string name="input_sheet_title">Szöveg betöltése</string>
+    <string name="input_sheet_placeholder">Illessz be vagy írj ide bármilyen cikket, jegyzetet vagy részletet…</string>
+    <string name="input_sheet_paste_clipboard">Beillesztés vágólapról</string>
+    <string name="input_sheet_clear">Törlés</string>
+    <string name="input_sheet_start">Olvasás indítása</string>
+    <string name="input_sheet_word_count">%1$d szó</string>
+
+    <string name="settings_title">Olvasási beállítások</string>
+    <string name="settings_theme_label">Téma</string>
+    <string name="settings_theme_tokyo_night">Tokyo Night</string>
+    <string name="settings_theme_rose_pine">Rosé Pine</string>
+    <string name="settings_amoled_title">Pure AMOLED fekete</string>
+    <string name="settings_amoled_subtitle">Valódi #000000 háttér OLED kijelzőkhöz</string>
+    <string name="settings_warmup_title">Bemelegítő mód</string>
+    <string name="settings_warmup_subtitle">60%-os sebességről gyorsul fel az első 15 szón</string>
+    <string name="settings_font_size_label">Betűméret</string>
+    <string name="settings_font_small">Kicsi</string>
+    <string name="settings_font_medium">Közepes</string>
+    <string name="settings_font_large">Nagy</string>
+
+    <string name="sample_text">A gyors soros vizuális megjelenítés minden szót az optimális felismerési pontjához igazít. Ahelyett, hogy balról jobbra pásztáznád a sorokat, a szemed egyetlen nyugodt fókuszponton pihenhet. Az írásjeleknél természetes szünetet tart, a hosszabb szavak kicsit tovább maradnak, a bemelegítő mód pedig kíméletesen pörgeti fel a tempót. Koppints a szóra a szüneteltetéshez, állítsd a sebességet menet közben, vagy ossz meg szöveget közvetlenül más appokból.</string>
+</resources>

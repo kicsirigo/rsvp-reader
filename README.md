@@ -1,0 +1,124 @@
+<div align="center">
+
+# RSVP Read
+
+**Native Android Rapid Serial Visual Presentation (RSVP) Speed Reader**  
+*Zero Tracking • ORP Focal Alignment • Focus Mode • AMOLED Optimized*
+
+[![Version](https://img.shields.io/badge/Version-v1.0.0-7AA2F7?style=for-the-badge&logo=github&logoColor=white)](#build--test)
+[![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9336)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
+[![Tests](https://img.shields.io/badge/Tests-18%20Passing-2EA043?style=for-the-badge&logo=checkmarx&logoColor=white)](#build--test)
+[![Privacy](https://img.shields.io/badge/Privacy-Zero%20Permissions-0F172A?style=for-the-badge&logo=shield&logoColor=white)](#privacy)
+
+</div>
+
+---
+
+## Overview
+
+**RSVP Read** is a minimalist, zero-distraction speed reader built natively for Android with **Kotlin**, **Jetpack Compose**, and **Material 3**. Instead of scanning left to right across lines of text, RSVP Read anchors every word on its **Optimal Recognition Point (ORP)** along a rock-steady center reticle — letting your eyes stay completely still while reading at **100–800 WPM**.
+
+With **zero permissions, zero network calls, zero ads, and zero telemetry**, RSVP Read accepts pasted text or direct Android **Share** intents (`ACTION_SEND`) from any browser, article, or notes app.
+
+---
+
+## Screenshots
+
+<div align="center">
+
+| Tokyo Night *(Paused · ORP Reticle & Context Strip)* | Focus Mode *(Playing · Dimmed Chrome & Warm-up)* |
+| :---: | :---: |
+| <img src="docs/screenshots/01_reader_tokyo_night.png" alt="RSVP Read - Tokyo Night Paused" width="240" /> | <img src="docs/screenshots/02_reader_focus_playing.png" alt="RSVP Read - Focus Mode Playing" width="240" /> |
+
+| Rosé Pine *(Coral `#EB6F92` ORP & `#EBBCBA` Accents)* | Reading Settings *(Themes, AMOLED, Warm-up, Size)* |
+| :---: | :---: |
+| <img src="docs/screenshots/03_reader_rose_pine.png" alt="RSVP Read - Rosé Pine Theme" width="240" /> | <img src="docs/screenshots/04_settings_sheet.png" alt="RSVP Read - Reading Settings Sheet" width="240" /> |
+
+</div>
+
+---
+
+## Key Features
+
+- **Optimal Recognition Point (ORP) Alignment** — Punctuation-aware ORP calculation highlights the focal letter in coral (`#F7768E` / `#EB6F92`) locked directly between top and bottom reticle ticks so words never jitter horizontally.
+- **Natural Cadence & Punctuation Pauses** — Automatic timing multipliers pause naturally at sentence endings (`2.0×` for `. ! ?`), clauses (`1.4×` for `, ; :`), and long words (`1.25×` for 10+ characters).
+- **15-Word Gentle Warm-Up Ramp** — Starts playback at `60%` of your target WPM and smoothly ramps up to `100%` over the first 15 words (with a live *Warm-up* badge, toggleable in Settings).
+- **Focus Mode & Paused Context Strip** — Top and bottom chrome smoothly dim to `22%` opacity during playback so only the ORP stage commands attention; pausing reveals a fading 5–7 word context strip around your current word without shifting the reticle.
+- **Live Speed Control & Effortless Navigation** — Adjust reading speed live from **100 to 800 WPM** in 25 WPM increments, tap anywhere on the word to play/pause, jump `±10` words, or restart instantly.
+- **Share-to-Read & Clipboard Paste** — Send text directly via Android's system Share sheet (`ACTION_SEND` `text/plain`) or open the bottom sheet to paste from clipboard with a live word counter.
+- **Curated Dark Themes & Pure AMOLED Black** — Switch smoothly between **Tokyo Night** and **Rosé Pine** with 600ms color transitions, an optional **Pure AMOLED `#000000`** background toggle, and **Small / Medium / Large** word sizing.
+- **Ergonomic Details** — Tabular numerals (`tnum`) prevent layout jitter on word/time/WPM counters, `FLAG_KEEP_SCREEN_ON` activates only during playback, playback auto-pauses when leaving the app, and unified monochrome vector icons keep the UI crisp with zero emojis.
+- **Localization** — Full English (`en`) and Hungarian (`hu`) localization with strict Android Lint translation parity checks.
+
+---
+
+## Architecture
+
+- **Language:** Kotlin 2.2 (JVM 21 toolchain)
+- **UI:** Jetpack Compose + Material 3 (Edge-to-Edge, `ModalBottomSheet`, `CompositionLocal` theme provider)
+- **State & Persistence:** `ViewModel`, `StateFlow`, `androidx.datastore:datastore-preferences`
+- **Min / Target SDK:** API 26 (Android 8.0) / API 36 (Android 16)
+- **Testing:** JUnit 4, Kotlin Coroutines Test, Robolectric (`GraphicsMode.NATIVE`), Compose UI Test
+
+```text
+app/src/main/java/com/rsvpread/app/
+├── MainActivity.kt                    # Edge-to-edge host, ACTION_SEND share handler, wake-screen & ON_STOP auto-pause
+├── data/
+│   └── ReaderPreferences.kt           # DataStore persistence (WPM, warm-up, theme, Pure AMOLED, word size)
+├── domain/
+│   ├── RsvpToken.kt                   # Token model (text, delayMultiplier, orpIndex)
+│   └── RsvpTokenizer.kt               # ORP calculation, punctuation/length timing, warm-up ramp & ETA estimator
+└── ui/
+    ├── ReaderScreen.kt                # Full-screen vertical gradient stage, Focus Mode dimming & top bar
+    ├── ReaderUiState.kt               # Immutable UI state + computed progress & remaining time
+    ├── ReaderViewModel.kt             # Coroutine playback loop, live WPM updates & DataStore hydration
+    ├── components/
+    │   ├── ControlsBar.kt             # Progress bar, Restart / ±10 / Play-Pause transport & 100–800 WPM slider
+    │   ├── OrpWordDisplay.kt          # Center-locked ORP reticle, tap-to-toggle & paused 5–7 word context strip
+    │   ├── ReaderIcons.kt             # Custom 24dp monochrome ImageVector icon set
+    │   ├── SettingsSheet.kt           # Theme swatches, Pure AMOLED, Warm-up toggle & word size selector
+    │   └── TextInputSheet.kt          # Multiline input sheet with live word count, clipboard paste & clear
+    └── theme/
+        ├── ReaderTheme.kt             # Tokyo Night & Rosé Pine palettes, Pure AMOLED & 600ms color animations
+        └── Type.kt                    # Typography & tabular numeral (tnum) text styles
+```
+
+---
+
+## Build & Test
+
+### Prerequisites
+- **JDK 21**
+- **Android SDK** with Platform API 36
+
+### Commands
+```bash
+# Run all 18 unit, Compose UI & Robolectric screenshot tests
+./gradlew testDebugUnitTest
+
+# Run Android Lint checks (including translation parity)
+./gradlew lintDebug
+
+# Build Debug APK
+./gradlew assembleDebug
+
+# Build R8-minified Release APK
+./gradlew assembleRelease
+```
+
+### Automated Test Coverage
+The test suite includes **18 automated tests** across 3 suites:
+- **`RsvpTokenizerTest`** — Punctuation-aware ORP alignment, timing multipliers (`.!?`, `,;:`, long words), 15-word warm-up ramp math, and remaining time estimation.
+- **`ReaderViewModelTest`** — DataStore hydration without clobbering tokens/index, warm-up playback loop, live WPM updates & clamping, `±10` navigation, restart, and preference persistence.
+- **`ReaderUiAndScreenshotTest`** — Robolectric Compose UI flows (initial render, play/pause + Focus Mode warm-up badge, `±10` stepping & restart, Settings theme/AMOLED/size switching, Text Input custom text loading) plus full-window visual screenshot verification.
+
+---
+
+## Privacy
+
+**RSVP Read requires zero Android permissions.**
+- No internet access, no analytics, no crash reporters, and no ads.
+- Text you paste or share stays strictly in memory for the current reading session.
+- Reading preferences (WPM, theme, Pure AMOLED, warm-up toggle, word size) are stored locally on-device using **Jetpack DataStore**.

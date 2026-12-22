@@ -1,0 +1,312 @@
+package com.rsvpread.app.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.rsvpread.app.R
+import com.rsvpread.app.data.ReaderFontSize
+import com.rsvpread.app.data.ReaderThemeStyle
+import com.rsvpread.app.ui.components.ControlsBar
+import com.rsvpread.app.ui.components.OrpWordDisplay
+import com.rsvpread.app.ui.components.ReaderIcons
+import com.rsvpread.app.ui.components.SettingsSheet
+import com.rsvpread.app.ui.components.TextInputSheet
+import com.rsvpread.app.ui.theme.ReaderTabularStyles
+import com.rsvpread.app.ui.theme.ReaderTheme
+
+@Composable
+fun ReaderScreen(
+    uiState: ReaderUiState,
+    onTogglePlayPause: () -> Unit,
+    onRestart: () -> Unit,
+    onStepBack: () -> Unit,
+    onStepForward: () -> Unit,
+    onWpmChange: (Int) -> Unit,
+    onOpenInputSheet: () -> Unit,
+    onCloseInputSheet: () -> Unit,
+    onLoadText: (String) -> Unit,
+    onOpenSettingsSheet: () -> Unit,
+    onCloseSettingsSheet: () -> Unit,
+    onSelectTheme: (ReaderThemeStyle) -> Unit,
+    onTogglePureAmoled: (Boolean) -> Unit,
+    onToggleWarmup: (Boolean) -> Unit,
+    onSelectFontSize: (ReaderFontSize) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = ReaderTheme.palette
+
+    // Focus Mode: dim top bar & bottom controls smoothly during playback so eyes lock onto ORP
+    val chromeAlpha by animateFloatAsState(
+        targetValue = if (uiState.isPlaying) 0.22f else 1f,
+        animationSpec = tween(durationMillis = if (uiState.isPlaying) 450 else 180),
+        label = "focusChromeAlpha"
+    )
+
+    val backgroundBrush = Brush.verticalGradient(
+        colors = listOf(
+            palette.backgroundTop,
+            palette.backgroundMid,
+            palette.backgroundBottom
+        )
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(backgroundBrush)
+            .systemBarsPadding()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 22.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Top bar: reading progress + time remaining + paste/settings actions
+            ReaderTopBar(
+                wordCount = uiState.tokens.size,
+                currentIndex = uiState.currentIndex,
+                remainingSeconds = uiState.remainingSeconds,
+                isWarmingUp = uiState.isWarmingUp,
+                onOpenInputSheet = onOpenInputSheet,
+                onOpenSettingsSheet = onOpenSettingsSheet,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = chromeAlpha }
+                    .testTag("top_bar")
+            )
+
+            // Center ORP stage — always stays at full contrast
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                OrpWordDisplay(
+                    tokens = uiState.tokens,
+                    currentIndex = uiState.currentIndex,
+                    isPlaying = uiState.isPlaying,
+                    fontSize = uiState.fontSize,
+                    onTogglePlayPause = onTogglePlayPause
+                )
+            }
+
+            // Bottom transport & WPM controls
+            ControlsBar(
+                progress = uiState.progress,
+                isPlaying = uiState.isPlaying,
+                wpm = uiState.wpm,
+                hasTokens = uiState.tokens.isNotEmpty(),
+                onTogglePlayPause = onTogglePlayPause,
+                onRestart = onRestart,
+                onStepBack = onStepBack,
+                onStepForward = onStepForward,
+                onWpmChange = onWpmChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = chromeAlpha }
+                    .testTag("controls_bar")
+            )
+        }
+    }
+
+    if (uiState.isInputSheetOpen) {
+        TextInputSheet(
+            onDismiss = onCloseInputSheet,
+            onStartReading = onLoadText
+        )
+    }
+
+    if (uiState.isSettingsSheetOpen) {
+        SettingsSheet(
+            themeStyle = uiState.themeStyle,
+            pureAmoled = uiState.pureAmoled,
+            warmupEnabled = uiState.warmupEnabled,
+            fontSize = uiState.fontSize,
+            onSelectTheme = onSelectTheme,
+            onTogglePureAmoled = onTogglePureAmoled,
+            onToggleWarmup = onToggleWarmup,
+            onSelectFontSize = onSelectFontSize,
+            onDismiss = onCloseSettingsSheet
+        )
+    }
+}
+
+@Composable
+private fun ReaderTopBar(
+    wordCount: Int,
+    currentIndex: Int,
+    remainingSeconds: Int,
+    isWarmingUp: Boolean,
+    onOpenInputSheet: () -> Unit,
+    onOpenSettingsSheet: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = ReaderTheme.palette
+    val displayedWord = if (wordCount == 0) 0 else (currentIndex + 1).coerceAtMost(wordCount)
+    val remainingText = formatRemainingTime(remainingSeconds)
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.word_progress, displayedWord, wordCount),
+                modifier = Modifier.testTag("word_progress"),
+                style = ReaderTabularStyles.wordProgress,
+                color = palette.textPrimary
+            )
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = remainingText,
+                    modifier = Modifier.testTag("time_remaining"),
+                    style = ReaderTabularStyles.timeRemaining,
+                    color = palette.textSecondary
+                )
+
+                AnimatedVisibility(
+                    visible = isWarmingUp,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(180))
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.pillContainer,
+                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.55f))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .testTag("warmup_badge"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = ReaderIcons.Sparkle,
+                                contentDescription = null,
+                                modifier = Modifier.size(12.dp),
+                                tint = palette.accentText
+                            )
+                            Text(
+                                text = stringResource(R.string.warmup_active_badge),
+                                style = ReaderTabularStyles.badge,
+                                color = palette.accentText
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val pasteLabel = stringResource(R.string.action_paste_text)
+            Surface(
+                onClick = onOpenInputSheet,
+                modifier = Modifier
+                    .testTag("btn_open_input")
+                    .semantics { contentDescription = pasteLabel },
+                shape = RoundedCornerShape(999.dp),
+                color = palette.cardSurface,
+                contentColor = palette.textPrimary,
+                border = BorderStroke(1.dp, palette.borderSubtle.copy(alpha = 0.65f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = ReaderIcons.Paste,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = palette.accentText
+                    )
+                    Text(
+                        text = pasteLabel,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+
+            val settingsLabel = stringResource(R.string.action_settings)
+            Surface(
+                onClick = onOpenSettingsSheet,
+                modifier = Modifier
+                    .size(40.dp)
+                    .testTag("btn_open_settings")
+                    .semantics { contentDescription = settingsLabel },
+                shape = CircleShape,
+                color = palette.cardSurface,
+                contentColor = palette.textPrimary,
+                border = BorderStroke(1.dp, palette.borderSubtle.copy(alpha = 0.65f))
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = ReaderIcons.Settings,
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun formatRemainingTime(remainingSeconds: Int): String {
+    val safeSeconds = remainingSeconds.coerceAtLeast(0)
+    val minutes = safeSeconds / 60
+    val seconds = safeSeconds % 60
+    return if (minutes > 0) {
+        stringResource(R.string.time_remaining_minutes, minutes, seconds)
+    } else {
+        stringResource(R.string.time_remaining_seconds, seconds)
+    }
+}
