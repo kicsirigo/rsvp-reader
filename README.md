@@ -5,11 +5,11 @@
 **Native Android Rapid Serial Visual Presentation (RSVP) Speed Reader**  
 *Zero Tracking • ORP Focal Alignment • Focus Mode • AMOLED Optimized*
 
-[![Version](https://img.shields.io/badge/Version-v1.1.0-7AA2F7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/kicsirigo/rsvp-reader/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.1.1-7AA2F7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/kicsirigo/rsvp-reader/releases/latest)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9336)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
-[![Tests](https://img.shields.io/badge/Tests-23%20Passing-2EA043?style=for-the-badge&logo=checkmarx&logoColor=white)](#build--test)
+[![Tests](https://img.shields.io/badge/Tests-24%20Passing-2EA043?style=for-the-badge&logo=checkmarx&logoColor=white)](#build--test)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Permissions-0F172A?style=for-the-badge&logo=shield&logoColor=white)](#privacy)
 
 </div>
@@ -45,7 +45,7 @@ With **zero permissions, zero network calls, zero ads, and zero telemetry**, RSV
 - **EPUB, PDF & TXT Import** — Open DRM-free `.epub` books (native ZIP/OPF spine parser with chapter extraction), `.pdf` documents (offline `pdfbox-android` page-by-page extraction), and `.txt` files via Android's document picker or `ACTION_VIEW` / `ACTION_SEND` intents.
 - **Resume Reading & Recent Documents** — Automatically persists your reading position locally and keeps your last **5 documents** with progress percentages for 1-tap resume across app restarts.
 - **Scrubbable Progress Bar & Chapters / Pages Jump** — Tap or drag the progress bar to seek anywhere instantly, or open the **Chapters & Pages** sheet to jump directly between EPUB chapters or PDF pages.
-- **Optimal Recognition Point (ORP) Alignment** — Punctuation-aware ORP calculation highlights the focal letter in coral (`#F7768E` / `#EB6F92`) locked directly between top and bottom reticle ticks so words never jitter horizontally.
+- **Optimal Recognition Point (ORP) Alignment & Auto-Fit Scaling** — Punctuation-aware ORP calculation highlights the focal letter in coral (`#F7768E` / `#EB6F92`) locked on a Spritz-standard 36% horizontal reticle axis with automatic per-word font scaling so even long compound words never clip.
 - **Natural Cadence & Punctuation Pauses** — Automatic timing multipliers pause naturally at sentence endings (`2.0×` for `. ! ?`), clauses (`1.4×` for `, ; :`), and long words (`1.25×` for 10+ characters).
 - **15-Word Gentle Warm-Up Ramp** — Starts playback at `60%` of your target WPM and smoothly ramps up to `100%` over the first 15 words (with a live *Warm-up* badge, toggleable in Settings).
 - **Focus Mode & Paused Context Strip** — Top and bottom chrome smoothly dim to `22%` opacity during playback so only the ORP stage commands attention; pausing reveals a fading 5–7 word context strip around your current word without shifting the reticle.

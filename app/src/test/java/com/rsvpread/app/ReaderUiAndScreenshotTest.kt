@@ -300,6 +300,34 @@ class ReaderUiAndScreenshotTest {
     }
 
     @Test
+    fun longCompoundWord_autoFitsWithoutHorizontalOverflow() {
+        val longTokens = RsvpTokenizer.tokenize("megvalósíthatóságáról")
+        var state by mutableStateOf(
+            ReaderUiState(
+                tokens = longTokens,
+                currentIndex = 0,
+                fontSize = ReaderFontSize.LARGE
+            )
+        )
+
+        composeTestRule.setContent {
+            ReaderTestHost(state = state, onStateChange = { state = it })
+        }
+
+        val suffixLayout = composeTestRule
+            .onNodeWithTag("orp_suffix", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .let { node ->
+                val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+                results.firstOrNull()
+            }
+
+        assertTrue("Expected suffix text layout result", suffixLayout != null)
+        assertFalse("Long word suffix must not overflow horizontally", suffixLayout!!.didOverflowWidth)
+    }
+
+    @Test
     fun chaptersSheet_opensAndJumpsToSelectedSection() {
         val sections = listOf(
             DocumentSection("Chapter 1 · Foundations", 0),
