@@ -28,6 +28,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -39,10 +40,10 @@ import androidx.compose.ui.unit.dp
 import com.rsvpread.app.R
 import com.rsvpread.app.data.ReaderFontSize
 import com.rsvpread.app.data.ReaderThemeStyle
+import com.rsvpread.app.ui.theme.DarkReaderPalette
+import com.rsvpread.app.ui.theme.LightReaderPalette
 import com.rsvpread.app.ui.theme.ReaderPalette
 import com.rsvpread.app.ui.theme.ReaderTheme
-import com.rsvpread.app.ui.theme.RosePineReaderPalette
-import com.rsvpread.app.ui.theme.TokyoNightReaderPalette
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,23 +104,23 @@ fun SettingsSheet(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     ThemeOptionCard(
-                        title = stringResource(R.string.settings_theme_tokyo_night),
-                        previewPalette = TokyoNightReaderPalette,
-                        selected = themeStyle == ReaderThemeStyle.TOKYO_NIGHT,
-                        onClick = { onSelectTheme(ReaderThemeStyle.TOKYO_NIGHT) },
+                        title = stringResource(R.string.settings_theme_dark),
+                        previewPalette = DarkReaderPalette,
+                        selected = themeStyle == ReaderThemeStyle.DARK,
+                        onClick = { onSelectTheme(ReaderThemeStyle.DARK) },
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("theme_tokyo_night")
+                            .testTag("theme_dark")
                     )
 
                     ThemeOptionCard(
-                        title = stringResource(R.string.settings_theme_rose_pine),
-                        previewPalette = RosePineReaderPalette,
-                        selected = themeStyle == ReaderThemeStyle.ROSE_PINE,
-                        onClick = { onSelectTheme(ReaderThemeStyle.ROSE_PINE) },
+                        title = stringResource(R.string.settings_theme_light),
+                        previewPalette = LightReaderPalette,
+                        selected = themeStyle == ReaderThemeStyle.LIGHT,
+                        onClick = { onSelectTheme(ReaderThemeStyle.LIGHT) },
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("theme_rose_pine")
+                            .testTag("theme_light")
                     )
                 }
             }
@@ -135,7 +136,8 @@ fun SettingsSheet(
                     SettingsToggleRow(
                         title = stringResource(R.string.settings_amoled_title),
                         subtitle = stringResource(R.string.settings_amoled_subtitle),
-                        checked = pureAmoled,
+                        checked = pureAmoled && themeStyle == ReaderThemeStyle.DARK,
+                        enabled = themeStyle == ReaderThemeStyle.DARK,
                         onCheckedChange = onTogglePureAmoled,
                         switchTag = "switch_pure_amoled"
                     )
@@ -299,14 +301,16 @@ private fun SettingsToggleRow(
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    switchTag: String
+    switchTag: String,
+    enabled: Boolean = true
 ) {
     val palette = ReaderTheme.palette
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Switch, onClick = { onCheckedChange(!checked) })
+            .alpha(if (enabled) 1f else 0.45f)
+            .clickable(enabled = enabled, role = Role.Switch, onClick = { onCheckedChange(!checked) })
             .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -329,6 +333,7 @@ private fun SettingsToggleRow(
 
         Switch(
             checked = checked,
+            enabled = enabled,
             onCheckedChange = onCheckedChange,
             modifier = Modifier.testTag(switchTag),
             colors = SwitchDefaults.colors(

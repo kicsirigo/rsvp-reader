@@ -7,6 +7,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -24,6 +25,7 @@ import com.rsvpread.app.data.ReaderThemeStyle
 
 @Immutable
 data class ReaderPalette(
+    val isLightTheme: Boolean,
     val backgroundGlow: Color,
     val backgroundTop: Color,
     val backgroundMid: Color,
@@ -40,24 +42,8 @@ data class ReaderPalette(
     val pillContainer: Color
 )
 
-val TokyoNightReaderPalette = ReaderPalette(
-    backgroundGlow = Color(0xFF030305),
-    backgroundTop = Color(0xFF020204),
-    backgroundMid = Color(0xFF010103),
-    backgroundBottom = Color(0xFF010102),
-    cardSurface = Color(0xFF1F2335),
-    cardSurfaceHighlighted = Color(0xFF292E42),
-    accent = Color(0xFF7AA2F7),
-    accentText = Color(0xFF7AA2F7),
-    onAccent = Color(0xFF101118),
-    orpAccent = Color(0xFFF7768E),
-    textPrimary = Color(0xFFC0CAF5),
-    textSecondary = Color(0xFF9AA5CE),
-    borderSubtle = Color(0xFF3B4261),
-    pillContainer = Color(0xFF1B1E2E)
-)
-
-val RosePineReaderPalette = ReaderPalette(
+val DarkReaderPalette = ReaderPalette(
+    isLightTheme = false,
     backgroundGlow = Color(0xFF191724),
     backgroundTop = Color(0xFF161420),
     backgroundMid = Color(0xFF13111C),
@@ -74,15 +60,33 @@ val RosePineReaderPalette = ReaderPalette(
     pillContainer = Color(0xFF1B1929)
 )
 
+val LightReaderPalette = ReaderPalette(
+    isLightTheme = true,
+    backgroundGlow = Color(0xFFFAF4ED),
+    backgroundTop = Color(0xFFFAF4ED),
+    backgroundMid = Color(0xFFF6EFE8),
+    backgroundBottom = Color(0xFFF2EAE1),
+    cardSurface = Color(0xFFFFFDF9),
+    cardSurfaceHighlighted = Color(0xFFF2E9E1),
+    accent = Color(0xFFB86B68),
+    accentText = Color(0xFF9E514E),
+    onAccent = Color(0xFFFFFDF9),
+    orpAccent = Color(0xFFB43E5C),
+    textPrimary = Color(0xFF3E3A55),
+    textSecondary = Color(0xFF6E6A86),
+    borderSubtle = Color(0xFFDDD4CB),
+    pillContainer = Color(0xFFEFE6DD)
+)
+
 fun paletteForTheme(
-    themeStyle: ReaderThemeStyle = ReaderThemeStyle.TOKYO_NIGHT,
+    themeStyle: ReaderThemeStyle = ReaderThemeStyle.DARK,
     pureAmoled: Boolean = false
 ): ReaderPalette {
     val base = when (themeStyle) {
-        ReaderThemeStyle.TOKYO_NIGHT -> TokyoNightReaderPalette
-        ReaderThemeStyle.ROSE_PINE -> RosePineReaderPalette
+        ReaderThemeStyle.DARK -> DarkReaderPalette
+        ReaderThemeStyle.LIGHT -> LightReaderPalette
     }
-    return if (pureAmoled) {
+    return if (pureAmoled && !base.isLightTheme) {
         base.copy(
             backgroundGlow = Color(0xFF000000),
             backgroundTop = Color(0xFF000000),
@@ -94,8 +98,8 @@ fun paletteForTheme(
     }
 }
 
-val LocalReaderPalette = compositionLocalOf { TokyoNightReaderPalette }
-val LocalReaderThemeStyle = compositionLocalOf { ReaderThemeStyle.TOKYO_NIGHT }
+val LocalReaderPalette = compositionLocalOf { DarkReaderPalette }
+val LocalReaderThemeStyle = compositionLocalOf { ReaderThemeStyle.DARK }
 
 object ReaderTheme {
     val palette: ReaderPalette
@@ -111,7 +115,7 @@ const val READER_THEME_TRANSITION_MS = 600
 
 @Composable
 fun ReaderTheme(
-    themeStyle: ReaderThemeStyle = ReaderThemeStyle.TOKYO_NIGHT,
+    themeStyle: ReaderThemeStyle = ReaderThemeStyle.DARK,
     pureAmoled: Boolean = false,
     content: @Composable () -> Unit
 ) {
@@ -138,6 +142,7 @@ fun ReaderTheme(
     val pillContainer by animateColorAsState(target.pillContainer, animSpec, label = "pillContainer")
 
     val animatedPalette = ReaderPalette(
+        isLightTheme = target.isLightTheme,
         backgroundGlow = backgroundGlow,
         backgroundTop = backgroundTop,
         backgroundMid = backgroundMid,
@@ -154,34 +159,49 @@ fun ReaderTheme(
         pillContainer = pillContainer
     )
 
-    val colorScheme = darkColorScheme(
-        primary = accent,
-        onPrimary = onAccent,
-        background = backgroundBottom,
-        onBackground = textPrimary,
-        surface = cardSurface,
-        onSurface = textPrimary,
-        surfaceVariant = pillContainer,
-        onSurfaceVariant = textSecondary,
-        outline = borderSubtle
-    )
+    val colorScheme = if (target.isLightTheme) {
+        lightColorScheme(
+            primary = accent,
+            onPrimary = onAccent,
+            background = backgroundBottom,
+            onBackground = textPrimary,
+            surface = cardSurface,
+            onSurface = textPrimary,
+            surfaceVariant = pillContainer,
+            onSurfaceVariant = textSecondary,
+            outline = borderSubtle
+        )
+    } else {
+        darkColorScheme(
+            primary = accent,
+            onPrimary = onAccent,
+            background = backgroundBottom,
+            onBackground = textPrimary,
+            surface = cardSurface,
+            onSurface = textPrimary,
+            surfaceVariant = pillContainer,
+            onSurfaceVariant = textSecondary,
+            outline = borderSubtle
+        )
+    }
 
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val isLightBars = target.isLightTheme
 
     fun syncSystemBars() {
         if (view.isInEditMode) return
         val window = view.context.findActivity()?.window ?: return
         val controller = WindowCompat.getInsetsController(window, view)
-        controller.isAppearanceLightStatusBars = false
-        controller.isAppearanceLightNavigationBars = false
+        controller.isAppearanceLightStatusBars = isLightBars
+        controller.isAppearanceLightNavigationBars = isLightBars
     }
 
-    LaunchedEffect(view) {
+    LaunchedEffect(view, isLightBars) {
         syncSystemBars()
     }
 
-    DisposableEffect(lifecycleOwner, view) {
+    DisposableEffect(lifecycleOwner, view, isLightBars) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 syncSystemBars()

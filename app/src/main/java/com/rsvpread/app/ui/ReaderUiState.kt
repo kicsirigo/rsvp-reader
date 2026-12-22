@@ -16,7 +16,7 @@ data class ReaderUiState(
     val wpm: Int = 250,
     val warmupEnabled: Boolean = true,
     val isWarmingUp: Boolean = false,
-    val themeStyle: ReaderThemeStyle = ReaderThemeStyle.TOKYO_NIGHT,
+    val themeStyle: ReaderThemeStyle = ReaderThemeStyle.DARK,
     val pureAmoled: Boolean = false,
     val fontSize: ReaderFontSize = ReaderFontSize.MEDIUM,
     val isInputSheetOpen: Boolean = false,

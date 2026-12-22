@@ -5,7 +5,7 @@
 **Native Android Rapid Serial Visual Presentation (RSVP) Speed Reader**  
 *Zero Tracking • ORP Focal Alignment • Focus Mode • AMOLED Optimized*
 
-[![Version](https://img.shields.io/badge/Version-v1.1.1-7AA2F7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/kicsirigo/rsvp-reader/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.2.0-7AA2F7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/kicsirigo/rsvp-reader/releases/latest)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9336)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
@@ -28,13 +28,13 @@ With **zero permissions, zero network calls, zero ads, and zero telemetry**, RSV
 
 <div align="center">
 
-| Tokyo Night *(Paused · ORP Reticle & Context Strip)* | Focus Mode *(Playing · Dimmed Chrome & Warm-up)* |
+| Dark Theme *(Paused · ORP Reticle & Context Strip)* | Focus Mode *(Playing · Dimmed Chrome & Warm-up)* |
 | :---: | :---: |
-| <img src="docs/screenshots/01_reader_tokyo_night.png" alt="RSVP Read - Tokyo Night Paused" width="240" /> | <img src="docs/screenshots/02_reader_focus_playing.png" alt="RSVP Read - Focus Mode Playing" width="240" /> |
+| <img src="docs/screenshots/01_reader_dark.png" alt="RSVP Read - Dark Theme Paused" width="240" /> | <img src="docs/screenshots/02_reader_focus_playing.png" alt="RSVP Read - Focus Mode Playing" width="240" /> |
 
-| Rosé Pine *(Coral `#EB6F92` ORP & `#EBBCBA` Accents)* | Reading Settings *(Themes, AMOLED, Warm-up, Size)* |
+| Light Theme *(Warm Paper `#FAF4ED` & Berry ORP `#B43E5C`)* | Reading Settings *(Dark / Light, AMOLED, Warm-up, Size)* |
 | :---: | :---: |
-| <img src="docs/screenshots/03_reader_rose_pine.png" alt="RSVP Read - Rosé Pine Theme" width="240" /> | <img src="docs/screenshots/04_settings_sheet.png" alt="RSVP Read - Reading Settings Sheet" width="240" /> |
+| <img src="docs/screenshots/03_reader_light.png" alt="RSVP Read - Light Theme" width="240" /> | <img src="docs/screenshots/04_settings_sheet.png" alt="RSVP Read - Reading Settings Sheet" width="240" /> |
 
 </div>
 
@@ -51,7 +51,7 @@ With **zero permissions, zero network calls, zero ads, and zero telemetry**, RSV
 - **Focus Mode & Paused Context Strip** — Top and bottom chrome smoothly dim to `22%` opacity during playback so only the ORP stage commands attention; pausing reveals a fading 5–7 word context strip around your current word without shifting the reticle.
 - **Live Speed Control & Effortless Navigation** — Adjust reading speed live from **100 to 800 WPM** in 25 WPM increments, tap anywhere on the word to play/pause, jump `±10` words, or restart instantly.
 - **Share-to-Read & Clipboard Paste** — Send text directly via Android's system Share sheet (`ACTION_SEND` `text/plain`) or open the bottom sheet to paste from clipboard with a live word counter.
-- **Curated Dark Themes & Pure AMOLED Black** — Switch smoothly between **Tokyo Night** and **Rosé Pine** with 600ms color transitions, an optional **Pure AMOLED `#000000`** background toggle, and **Small / Medium / Large** word sizing.
+- **Dark & Light Themes + Pure AMOLED Black** — Switch smoothly between **Dark** (deep Rosé Pine night palette) and **Light** (eye-friendly warm paper `#FAF4ED` palette) with 600ms color transitions, adaptive system bar icons, an optional **Pure AMOLED `#000000`** toggle for Dark mode, and **Small / Medium / Large** word sizing.
 - **Ergonomic Details** — Tabular numerals (`tnum`) prevent layout jitter on word/time/WPM counters, `FLAG_KEEP_SCREEN_ON` activates only during playback, playback auto-pauses when leaving the app, and unified monochrome vector icons keep the UI crisp with zero emojis.
 - **Localization** — Full English (`en`) and Hungarian (`hu`) localization with strict Android Lint translation parity checks.
 
@@ -84,7 +84,7 @@ app/src/main/java/com/rsvpread/app/
     │   ├── SettingsSheet.kt           # Theme swatches, Pure AMOLED, Warm-up toggle & word size selector
     │   └── TextInputSheet.kt          # Multiline input sheet with live word count, clipboard paste & clear
     └── theme/
-        ├── ReaderTheme.kt             # Tokyo Night & Rosé Pine palettes, Pure AMOLED & 600ms color animations
+        ├── ReaderTheme.kt             # Dark & Light palettes, Pure AMOLED, adaptive system bars & 600ms animations
         └── Type.kt                    # Typography & tabular numeral (tnum) text styles
 ```
 

@@ -237,12 +237,12 @@ class ReaderUiAndScreenshotTest {
     }
 
     @Test
-    fun settingsSheet_opensAndSwitchesToRosePine() {
+    fun settingsSheet_opensAndSwitchesToLightTheme() {
         var state by mutableStateOf(
             ReaderUiState(
                 tokens = sampleTokens,
                 currentIndex = 9,
-                themeStyle = ReaderThemeStyle.TOKYO_NIGHT,
+                themeStyle = ReaderThemeStyle.DARK,
                 pureAmoled = false,
                 warmupEnabled = true,
                 fontSize = ReaderFontSize.MEDIUM
@@ -257,12 +257,12 @@ class ReaderUiAndScreenshotTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("settings_sheet").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("theme_rose_pine").performClick()
         composeTestRule.onNodeWithTag("switch_pure_amoled").performClick()
+        composeTestRule.onNodeWithTag("theme_light").performClick()
         composeTestRule.onNodeWithTag("font_size_large").performClick()
         composeTestRule.waitForIdle()
 
-        assertEquals(ReaderThemeStyle.ROSE_PINE, state.themeStyle)
+        assertEquals(ReaderThemeStyle.LIGHT, state.themeStyle)
         assertTrue(state.pureAmoled)
         assertEquals(ReaderFontSize.LARGE, state.fontSize)
     }
@@ -390,7 +390,7 @@ class ReaderUiAndScreenshotTest {
                 wpm = 300,
                 warmupEnabled = true,
                 isWarmingUp = false,
-                themeStyle = ReaderThemeStyle.TOKYO_NIGHT,
+                themeStyle = ReaderThemeStyle.DARK,
                 pureAmoled = false,
                 fontSize = ReaderFontSize.MEDIUM,
                 documentTitle = "Deep Focus",
@@ -404,12 +404,12 @@ class ReaderUiAndScreenshotTest {
             ReaderTestHost(state = state, onStateChange = { state = it })
         }
 
-        // 01: Tokyo Night, paused on "Recognition", reticle + context strip + controls
+        // 01: Dark theme (Rosé Pine palette), paused on "Recognition", reticle + context strip + controls
         settleUi()
         val shot1 = captureFullWindowBitmap()
-        savePng(shot1, "01_reader_tokyo_night.png")
+        savePng(shot1, "01_reader_dark.png")
 
-        // 02: Tokyo Night, Focus Mode playing with dimmed chrome & warm-up badge
+        // 02: Dark theme, Focus Mode playing with dimmed chrome & warm-up badge
         state = state.copy(
             currentIndex = 9, // "Optimal"
             isPlaying = true,
@@ -420,25 +420,25 @@ class ReaderUiAndScreenshotTest {
         val shot2 = captureFullWindowBitmap()
         savePng(shot2, "02_reader_focus_playing.png")
 
-        // 03: Rosé Pine theme, paused on "Optimal", showing #EB6F92 coral ORP & #EBBCBA accents
+        // 03: Light theme (warm paper), paused on "Optimal"
         state = state.copy(
             currentIndex = 9, // "Optimal"
             isPlaying = false,
             isWarmingUp = false,
             wpm = 325,
-            themeStyle = ReaderThemeStyle.ROSE_PINE
+            themeStyle = ReaderThemeStyle.LIGHT
         )
         settleUi()
         val shot3 = captureFullWindowBitmap()
-        savePng(shot3, "03_reader_rose_pine.png")
+        savePng(shot3, "03_reader_light.png")
 
-        // 04: SettingsSheet open over Tokyo Night
+        // 04: SettingsSheet open over Dark theme
         state = state.copy(
             currentIndex = 10, // "Recognition"
             isPlaying = false,
             isWarmingUp = false,
             wpm = 300,
-            themeStyle = ReaderThemeStyle.TOKYO_NIGHT,
+            themeStyle = ReaderThemeStyle.DARK,
             pureAmoled = false,
             warmupEnabled = true,
             fontSize = ReaderFontSize.MEDIUM,

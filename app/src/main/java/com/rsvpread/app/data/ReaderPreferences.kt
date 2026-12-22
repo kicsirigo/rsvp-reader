@@ -15,8 +15,8 @@ import kotlinx.coroutines.flow.map
 import java.io.IOException
 
 enum class ReaderThemeStyle {
-    TOKYO_NIGHT,
-    ROSE_PINE
+    DARK,
+    LIGHT
 }
 
 enum class ReaderFontSize(val wordSizeSp: Float) {
@@ -28,7 +28,7 @@ enum class ReaderFontSize(val wordSizeSp: Float) {
 data class ReaderPreferences(
     val wpm: Int = 250,
     val warmupEnabled: Boolean = true,
-    val themeStyle: ReaderThemeStyle = ReaderThemeStyle.TOKYO_NIGHT,
+    val themeStyle: ReaderThemeStyle = ReaderThemeStyle.DARK,
     val pureAmoled: Boolean = false,
     val fontSize: ReaderFontSize = ReaderFontSize.MEDIUM
 )
@@ -67,7 +67,7 @@ class DataStoreReaderPreferencesRepository(
                 warmupEnabled = prefs[KEY_WARMUP_ENABLED] ?: true,
                 themeStyle = prefs[KEY_THEME_STYLE]
                     ?.let { name -> runCatching { ReaderThemeStyle.valueOf(name) }.getOrNull() }
-                    ?: ReaderThemeStyle.TOKYO_NIGHT,
+                    ?: ReaderThemeStyle.DARK,
                 pureAmoled = prefs[KEY_PURE_AMOLED] ?: false,
                 fontSize = prefs[KEY_FONT_SIZE]
                     ?.let { name -> runCatching { ReaderFontSize.valueOf(name) }.getOrNull() }

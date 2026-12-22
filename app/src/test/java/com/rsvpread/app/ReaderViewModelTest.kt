@@ -47,7 +47,7 @@ class ReaderViewModelTest {
             ReaderPreferences(
                 wpm = 425,
                 warmupEnabled = false,
-                themeStyle = ReaderThemeStyle.ROSE_PINE,
+                themeStyle = ReaderThemeStyle.LIGHT,
                 pureAmoled = true,
                 fontSize = ReaderFontSize.LARGE
             )
@@ -64,7 +64,7 @@ class ReaderViewModelTest {
         assertEquals(2, state.currentIndex)
         assertEquals(425, state.wpm)
         assertFalse(state.warmupEnabled)
-        assertEquals(ReaderThemeStyle.ROSE_PINE, state.themeStyle)
+        assertEquals(ReaderThemeStyle.LIGHT, state.themeStyle)
         assertTrue(state.pureAmoled)
         assertEquals(ReaderFontSize.LARGE, state.fontSize)
     }
@@ -207,13 +207,13 @@ class ReaderViewModelTest {
         assertEquals(0, viewModel.uiState.value.currentIndex)
 
         viewModel.setWarmupEnabled(false)
-        viewModel.setThemeStyle(ReaderThemeStyle.ROSE_PINE)
+        viewModel.setThemeStyle(ReaderThemeStyle.LIGHT)
         viewModel.setPureAmoled(true)
         viewModel.setFontSize(ReaderFontSize.SMALL)
         runCurrent()
 
         assertFalse(repo.current.warmupEnabled)
-        assertEquals(ReaderThemeStyle.ROSE_PINE, repo.current.themeStyle)
+        assertEquals(ReaderThemeStyle.LIGHT, repo.current.themeStyle)
         assertTrue(repo.current.pureAmoled)
         assertEquals(ReaderFontSize.SMALL, repo.current.fontSize)
 
