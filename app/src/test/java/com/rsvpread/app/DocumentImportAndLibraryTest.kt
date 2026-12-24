@@ -7,6 +7,7 @@ import com.rsvpread.app.data.ReaderFontSize
 import com.rsvpread.app.data.ReaderPreferences
 import com.rsvpread.app.data.ReaderPreferencesRepository
 import com.rsvpread.app.data.ReaderThemeStyle
+import com.rsvpread.app.data.TrainingPace
 import com.rsvpread.app.data.TxtParser
 import com.rsvpread.app.domain.DocumentImportException
 import com.rsvpread.app.domain.DocumentSection
@@ -375,5 +376,8 @@ class DocumentImportAndLibraryTest {
         override suspend fun setThemeStyle(style: ReaderThemeStyle) { flow.value = flow.value.copy(themeStyle = style) }
         override suspend fun setPureAmoled(enabled: Boolean) { flow.value = flow.value.copy(pureAmoled = enabled) }
         override suspend fun setFontSize(fontSize: ReaderFontSize) { flow.value = flow.value.copy(fontSize = fontSize) }
+        override suspend fun setTrainingEnabled(enabled: Boolean) { flow.value = flow.value.copy(trainingEnabled = enabled) }
+        override suspend fun setTrainingTargetWpm(targetWpm: Int) { flow.value = flow.value.copy(trainingTargetWpm = targetWpm) }
+        override suspend fun setTrainingPace(pace: TrainingPace) { flow.value = flow.value.copy(trainingPace = pace) }
     }
 }

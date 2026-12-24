@@ -9,16 +9,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import com.rsvpread.app.data.ReaderFontSize
 import com.rsvpread.app.data.ReaderThemeStyle
+import com.rsvpread.app.data.TrainingPace
 import com.rsvpread.app.domain.DocumentSection
 import com.rsvpread.app.domain.DocumentSourceType
 import com.rsvpread.app.domain.RecentDocumentSummary
@@ -145,6 +154,18 @@ class ReaderUiAndScreenshotTest {
                 onTogglePureAmoled = { enabled -> onStateChange(state.copy(pureAmoled = enabled)) },
                 onToggleWarmup = { enabled -> onStateChange(state.copy(warmupEnabled = enabled)) },
                 onSelectFontSize = { size -> onStateChange(state.copy(fontSize = size)) },
+                onToggleTraining = { enabled ->
+                    onStateChange(
+                        state.copy(
+                            trainingEnabled = enabled,
+                            trainingCurrentWpm = if (enabled) state.trainingCurrentWpm else null
+                        )
+                    )
+                },
+                onTrainingTargetWpmChange = { target ->
+                    onStateChange(state.copy(trainingTargetWpm = target.coerceIn(200, 800)))
+                },
+                onSelectTrainingPace = { pace -> onStateChange(state.copy(trainingPace = pace)) },
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -359,6 +380,169 @@ class ReaderUiAndScreenshotTest {
     }
 
     @Test
+    fun settingsSheet_trainingToggleExpandsControlsUpdatesTargetAndPace() {
+        var state by mutableStateOf(
+            ReaderUiState(
+                tokens = sampleTokens,
+                currentIndex = 9,
+                trainingEnabled = false,
+                trainingTargetWpm = 450,
+                trainingPace = TrainingPace.STEADY
+            )
+        )
+
+        composeTestRule.setContent {
+            ReaderTestHost(state = state, onStateChange = { state = it })
+        }
+
+        composeTestRule.onNodeWithTag("btn_open_settings").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("switch_training").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("training_controls_section").assertDoesNotExist()
+
+        composeTestRule.onNodeWithTag("switch_training").performClick()
+        composeTestRule.mainClock.advanceTimeBy(500L)
+        composeTestRule.waitForIdle()
+
+        assertTrue(state.trainingEnabled)
+        composeTestRule.onNodeWithTag("training_controls_section").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("training_target_readout").assertTextEquals("450 WPM")
+        composeTestRule.onNodeWithTag("training_target_slider").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("training_pace_gentle").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("training_pace_steady").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("training_pace_intense").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("training_pace_intense").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(TrainingPace.INTENSE, state.trainingPace)
+
+        composeTestRule.onNodeWithTag("training_pace_gentle").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(TrainingPace.GENTLE, state.trainingPace)
+
+        composeTestRule.onNodeWithTag("training_target_slider")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(612f) }
+        composeTestRule.waitForIdle()
+        assertEquals(600, state.trainingTargetWpm)
+        composeTestRule.onNodeWithTag("training_target_readout").assertTextEquals("600 WPM")
+    }
+
+    @Test
+    fun readerTopBar_trainingBadgeShowsProgressAndTargetReached() {
+        var state by mutableStateOf(
+            ReaderUiState(
+                tokens = sampleTokens,
+                currentIndex = 10,
+                wpm = 250,
+                trainingEnabled = true,
+                trainingCurrentWpm = 265,
+                trainingTargetWpm = 450
+            )
+        )
+
+        composeTestRule.setContent {
+            ReaderTestHost(state = state, onStateChange = { state = it })
+        }
+
+        composeTestRule.onNodeWithTag("wpm_readout").assertTextEquals("265 WPM")
+        composeTestRule.onNodeWithTag("training_badge").assertIsDisplayed()
+        composeTestRule.onNode(
+            hasText("265 → 450 WPM") and hasAnyAncestor(hasTestTag("training_badge")),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+
+        state = state.copy(trainingCurrentWpm = 450)
+        composeTestRule.waitForIdle()
+
+        assertTrue(state.isTrainingTargetReached)
+        composeTestRule.onNodeWithTag("wpm_readout").assertTextEquals("450 WPM")
+        composeTestRule.onNodeWithTag("training_badge").assertIsDisplayed()
+        composeTestRule.onNode(
+            hasText("450 WPM") and hasAnyAncestor(hasTestTag("training_badge")),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "hu-rHU-w412dp-h915dp-xxhdpi")
+    fun settingsSheet_hungarianLocaleRendersEgyenletesWithoutClipping() {
+        var state by mutableStateOf(
+            ReaderUiState(
+                tokens = sampleTokens,
+                currentIndex = 9,
+                trainingEnabled = true,
+                trainingTargetWpm = 450,
+                trainingPace = TrainingPace.STEADY,
+                isSettingsSheetOpen = true
+            )
+        )
+
+        composeTestRule.setContent {
+            ReaderTestHost(state = state, onStateChange = { state = it })
+        }
+        settleUi()
+
+        composeTestRule.onNodeWithText("Sebességtréning").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("training_pace_gentle").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("training_pace_steady").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("training_pace_intense").performScrollTo().assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("Kíméletes", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Egyenletes", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Intenzív", useUnmergedTree = true).assertIsDisplayed()
+
+        val steadyLayout = composeTestRule
+            .onNodeWithText("Egyenletes", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .let { node ->
+                val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+                results.firstOrNull()
+            }
+
+        assertTrue("Expected Hungarian 'Egyenletes' text layout result", steadyLayout != null)
+        assertFalse("Hungarian 'Egyenletes' must not overflow or ellipsize", steadyLayout!!.hasVisualOverflow)
+    }
+
+    @Test
+    fun readerTopBar_warmupAndTrainingBadgesDoNotOverlapDuringFocusMode() {
+        var state by mutableStateOf(
+            ReaderUiState(
+                tokens = sampleTokens,
+                currentIndex = 9,
+                isPlaying = true,
+                isWarmingUp = true,
+                wpm = 350,
+                warmupEnabled = true,
+                trainingEnabled = true,
+                trainingCurrentWpm = 350,
+                trainingTargetWpm = 450,
+                documentTitle = "Deep Focus",
+                sections = listOf(DocumentSection("Chapter 1 · Focus", 0))
+            )
+        )
+
+        composeTestRule.setContent {
+            ReaderTestHost(state = state, onStateChange = { state = it })
+        }
+        settleUi()
+
+        composeTestRule.onNodeWithTag("top_bar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("warmup_badge").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("training_badge").assertIsDisplayed()
+
+        val warmupBounds = composeTestRule.onNodeWithTag("warmup_badge").getBoundsInRoot()
+        val trainingBounds = composeTestRule.onNodeWithTag("training_badge").getBoundsInRoot()
+        val overlaps = warmupBounds.left < trainingBounds.right &&
+            warmupBounds.right > trainingBounds.left &&
+            warmupBounds.top < trainingBounds.bottom &&
+            warmupBounds.bottom > trainingBounds.top
+        assertFalse("Warm-up and training badges must not overlap", overlaps)
+    }
+
+    @Test
     fun captureAllScreenshots_fullWindowConsistentSize() {
         val sampleSections = listOf(
             DocumentSection("Chapter 1 · Focus", 0),
@@ -409,12 +593,15 @@ class ReaderUiAndScreenshotTest {
         val shot1 = captureFullWindowBitmap()
         savePng(shot1, "01_reader_dark.png")
 
-        // 02: Dark theme, Focus Mode playing with dimmed chrome & warm-up badge
+        // 02: Dark theme, Focus Mode playing with dimmed chrome, warm-up & training badges
         state = state.copy(
             currentIndex = 9, // "Optimal"
             isPlaying = true,
             isWarmingUp = true,
-            wpm = 350
+            wpm = 350,
+            trainingEnabled = true,
+            trainingCurrentWpm = 350,
+            trainingTargetWpm = 450
         )
         settleUi()
         val shot2 = captureFullWindowBitmap()
@@ -426,13 +613,15 @@ class ReaderUiAndScreenshotTest {
             isPlaying = false,
             isWarmingUp = false,
             wpm = 325,
+            trainingEnabled = false,
+            trainingCurrentWpm = null,
             themeStyle = ReaderThemeStyle.LIGHT
         )
         settleUi()
         val shot3 = captureFullWindowBitmap()
         savePng(shot3, "03_reader_light.png")
 
-        // 04: SettingsSheet open over Dark theme
+        // 04: SettingsSheet open over Dark theme with expanded Speed Training controls
         state = state.copy(
             currentIndex = 10, // "Recognition"
             isPlaying = false,
@@ -442,6 +631,10 @@ class ReaderUiAndScreenshotTest {
             pureAmoled = false,
             warmupEnabled = true,
             fontSize = ReaderFontSize.MEDIUM,
+            trainingEnabled = true,
+            trainingCurrentWpm = null,
+            trainingTargetWpm = 450,
+            trainingPace = TrainingPace.STEADY,
             isSettingsSheetOpen = true
         )
         settleUi()

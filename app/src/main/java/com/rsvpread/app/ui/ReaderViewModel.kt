@@ -13,6 +13,7 @@ import com.rsvpread.app.data.FileDocumentLibraryRepository
 import com.rsvpread.app.data.ReaderFontSize
 import com.rsvpread.app.data.ReaderPreferencesRepository
 import com.rsvpread.app.data.ReaderThemeStyle
+import com.rsvpread.app.data.TrainingPace
 import com.rsvpread.app.domain.DocumentImportException
 import com.rsvpread.app.domain.DocumentSection
 import com.rsvpread.app.domain.DocumentSourceType
@@ -20,6 +21,7 @@ import com.rsvpread.app.domain.ImportErrorKind
 import com.rsvpread.app.domain.RsvpTokenizer
 import com.rsvpread.app.domain.StoredDocument
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -52,6 +54,9 @@ class ReaderViewModel(
 
     private var playbackJob: Job? = null
     private var hasExplicitlyLoadedDocument = false
+    private var trainingWordsInBlock = 0
+    private var pendingTrainingStepUp = false
+    private var trainingWordsSincePending = 0
 
     init {
         viewModelScope.launch {
@@ -62,7 +67,14 @@ class ReaderViewModel(
                         warmupEnabled = prefs.warmupEnabled,
                         themeStyle = prefs.themeStyle,
                         pureAmoled = prefs.pureAmoled,
-                        fontSize = prefs.fontSize
+                        fontSize = prefs.fontSize,
+                        trainingEnabled = prefs.trainingEnabled,
+                        trainingTargetWpm = prefs.trainingTargetWpm.coerceIn(
+                            MIN_TRAINING_TARGET_WPM,
+                            MAX_TRAINING_TARGET_WPM
+                        ),
+                        trainingPace = prefs.trainingPace,
+                        trainingCurrentWpm = if (prefs.trainingEnabled) state.trainingCurrentWpm else null
                     )
                 }
             }
@@ -105,6 +117,7 @@ class ReaderViewModel(
         sections: List<DocumentSection> = emptyList()
     ) {
         pause()
+        resetTrainingCounters()
         hasExplicitlyLoadedDocument = true
         val newTokens = RsvpTokenizer.tokenize(raw)
         val resolvedTitle = title?.trim()?.takeIf { it.isNotBlank() } ?: defaultPastedTitle
@@ -116,6 +129,7 @@ class ReaderViewModel(
                 currentIndex = 0,
                 isPlaying = false,
                 isWarmingUp = false,
+                trainingCurrentWpm = null,
                 isInputSheetOpen = false,
                 isChaptersSheetOpen = false,
                 documentId = newId,
@@ -192,12 +206,14 @@ class ReaderViewModel(
                         _uiState.value.recentDocuments
                     }
 
+                    resetTrainingCounters()
                     _uiState.update {
                         it.copy(
                             tokens = tokens,
                             currentIndex = 0,
                             isPlaying = false,
                             isWarmingUp = false,
+                            trainingCurrentWpm = null,
                             isImporting = false,
                             importError = null,
                             isInputSheetOpen = false,
@@ -240,12 +256,14 @@ class ReaderViewModel(
             val clampedIndex = if (tokens.isEmpty()) 0 else stored.currentIndex.coerceIn(0, tokens.lastIndex)
             val updatedRecent = repo.updateProgress(stored.id, clampedIndex)
 
+            resetTrainingCounters()
             _uiState.update {
                 it.copy(
                     tokens = tokens,
                     currentIndex = clampedIndex,
                     isPlaying = false,
                     isWarmingUp = false,
+                    trainingCurrentWpm = null,
                     isImporting = false,
                     importError = null,
                     isInputSheetOpen = false,
@@ -275,20 +293,33 @@ class ReaderViewModel(
     }
 
     fun pause() {
-        playbackJob?.cancel()
+        val jobToCancel = playbackJob
         playbackJob = null
+        jobToCancel?.cancel()
         _uiState.update { it.copy(isPlaying = false, isWarmingUp = false) }
         persistCurrentProgress()
     }
 
     fun stepBy(delta: Int) {
+        if (delta < 0 && _uiState.value.trainingEnabled) {
+            resetTrainingCounters()
+        }
         _uiState.update { state ->
-            if (state.tokens.isEmpty()) {
-                state.copy(currentIndex = 0)
+            val targetIndex = if (state.tokens.isEmpty()) {
+                0
             } else {
-                val target = (state.currentIndex + delta).coerceIn(0, state.tokens.lastIndex)
-                state.copy(currentIndex = target)
+                (state.currentIndex + delta).coerceIn(0, state.tokens.lastIndex)
             }
+            val nextTrainingWpm = if (delta < 0 && state.trainingEnabled) {
+                val currentLive = state.trainingCurrentWpm ?: state.wpm
+                (currentLive - state.trainingPace.wpmStep).coerceAtLeast(state.wpm)
+            } else {
+                state.trainingCurrentWpm
+            }
+            state.copy(
+                currentIndex = targetIndex,
+                trainingCurrentWpm = nextTrainingWpm
+            )
         }
         persistCurrentProgress()
     }
@@ -324,15 +355,52 @@ class ReaderViewModel(
 
     fun restart() {
         pause()
-        _uiState.update { it.copy(currentIndex = 0) }
+        resetTrainingCounters()
+        _uiState.update { it.copy(currentIndex = 0, trainingCurrentWpm = null) }
         persistCurrentProgress()
     }
 
     fun setWpm(newWpm: Int) {
         val clamped = newWpm.coerceIn(MIN_WPM, MAX_WPM)
-        _uiState.update { it.copy(wpm = clamped) }
+        resetTrainingCounters()
+        _uiState.update { state ->
+            state.copy(
+                wpm = clamped,
+                trainingCurrentWpm = if (state.trainingEnabled) clamped else null
+            )
+        }
         viewModelScope.launch {
             preferencesRepository.setWpm(clamped)
+        }
+    }
+
+    fun setTrainingEnabled(enabled: Boolean) {
+        if (!enabled) {
+            resetTrainingCounters()
+        }
+        _uiState.update { state ->
+            state.copy(
+                trainingEnabled = enabled,
+                trainingCurrentWpm = if (enabled) state.trainingCurrentWpm else null
+            )
+        }
+        viewModelScope.launch {
+            preferencesRepository.setTrainingEnabled(enabled)
+        }
+    }
+
+    fun setTrainingTargetWpm(targetWpm: Int) {
+        val clamped = targetWpm.coerceIn(MIN_TRAINING_TARGET_WPM, MAX_TRAINING_TARGET_WPM)
+        _uiState.update { it.copy(trainingTargetWpm = clamped) }
+        viewModelScope.launch {
+            preferencesRepository.setTrainingTargetWpm(clamped)
+        }
+    }
+
+    fun setTrainingPace(pace: TrainingPace) {
+        _uiState.update { it.copy(trainingPace = pace) }
+        viewModelScope.launch {
+            preferencesRepository.setTrainingPace(pace)
         }
     }
 
@@ -412,15 +480,24 @@ class ReaderViewModel(
         }
     }
 
+    private fun resetTrainingCounters() {
+        trainingWordsInBlock = 0
+        pendingTrainingStepUp = false
+        trainingWordsSincePending = 0
+    }
+
     private fun startPlayback() {
-        playbackJob?.cancel()
+        val oldJob = playbackJob
+        playbackJob = null
+        oldJob?.cancel()
         _uiState.update {
             it.copy(
                 isPlaying = true,
                 isWarmingUp = it.warmupEnabled
             )
         }
-        playbackJob = viewModelScope.launch {
+        val newJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            val currentJob = coroutineContext[Job]
             var warmupStep = 0
             try {
                 while (true) {
@@ -439,7 +516,7 @@ class ReaderViewModel(
 
                     val delayMs = RsvpTokenizer.delayMs(
                         token = token,
-                        wpm = state.wpm,
+                        wpm = state.effectiveWpm,
                         warmupFactor = warmupFactor
                     )
                     delayProvider(delayMs)
@@ -448,24 +525,70 @@ class ReaderViewModel(
                     if (latest.currentIndex >= latest.tokens.lastIndex) {
                         break
                     }
+
+                    var shouldStepUp = false
+                    if (!warmupActive && latest.trainingEnabled) {
+                        if (!pendingTrainingStepUp) {
+                            trainingWordsInBlock++
+                            if (trainingWordsInBlock >= latest.trainingPace.intervalWords) {
+                                pendingTrainingStepUp = true
+                                trainingWordsSincePending = 0
+                                if (RsvpTokenizer.isSentenceEnd(token.text)) {
+                                    shouldStepUp = true
+                                    resetTrainingCounters()
+                                }
+                            }
+                        } else {
+                            trainingWordsSincePending++
+                            if (RsvpTokenizer.isSentenceEnd(token.text) ||
+                                trainingWordsSincePending >= TRAINING_SENTENCE_CAP_WORDS
+                            ) {
+                                shouldStepUp = true
+                                resetTrainingCounters()
+                            }
+                        }
+                    }
+
                     _uiState.update { current ->
-                        val next = (current.currentIndex + 1)
+                        val nextIndex = (current.currentIndex + 1)
                             .coerceAtMost(current.tokens.lastIndex.coerceAtLeast(0))
-                        current.copy(currentIndex = next)
+                        val nextTrainingWpm = if (shouldStepUp && current.trainingEnabled) {
+                            val currentLive = current.trainingCurrentWpm ?: current.wpm
+                            if (currentLive < current.trainingTargetWpm) {
+                                (currentLive + current.trainingPace.wpmStep)
+                                    .coerceAtMost(current.trainingTargetWpm)
+                            } else {
+                                current.trainingCurrentWpm
+                            }
+                        } else {
+                            current.trainingCurrentWpm
+                        }
+                        current.copy(
+                            currentIndex = nextIndex,
+                            trainingCurrentWpm = nextTrainingWpm
+                        )
                     }
                     warmupStep++
                 }
             } finally {
-                _uiState.update { it.copy(isPlaying = false, isWarmingUp = false) }
-                persistCurrentProgress()
+                if (playbackJob === currentJob) {
+                    playbackJob = null
+                    _uiState.update { it.copy(isPlaying = false, isWarmingUp = false) }
+                    persistCurrentProgress()
+                }
             }
         }
+        playbackJob = newJob
+        newJob.start()
     }
 
     companion object {
         const val MIN_WPM = 100
         const val MAX_WPM = 800
+        const val MIN_TRAINING_TARGET_WPM = 200
+        const val MAX_TRAINING_TARGET_WPM = 800
         const val WARMUP_WORDS = 15
+        const val TRAINING_SENTENCE_CAP_WORDS = 30
 
         fun factory(
             context: Context,

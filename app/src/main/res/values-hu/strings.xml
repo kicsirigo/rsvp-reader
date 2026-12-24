@@ -14,6 +14,7 @@
     <string name="action_jump_forward">10 szó előre</string>
     <string name="tap_to_play_hint">Koppints a szóra a lejátszáshoz vagy szünethez</string>
     <string name="warmup_active_badge">Bemelegítés</string>
+    <string name="training_badge_progress">%1$d → %2$d WPM</string>
     <string name="empty_reader_prompt">Illessz be szöveget az olvasáshoz</string>
 
     <string name="input_sheet_title">Szöveg betöltése</string>
@@ -47,6 +48,16 @@
     <string name="settings_amoled_subtitle">Valódi #000000 háttér OLED kijelzőkhöz</string>
     <string name="settings_warmup_title">Bemelegítő mód</string>
     <string name="settings_warmup_subtitle">60%-os sebességről gyorsul fel az első 15 szón</string>
+    <string name="settings_training_title">Sebességtréning</string>
+    <string name="settings_training_subtitle">Fokozatos WPM-emelés a mondatok között</string>
+    <string name="settings_training_target_label">Célsebesség</string>
+    <string name="settings_training_pace_label">Gyorsulási ütem</string>
+    <string name="settings_training_pace_gentle">Kíméletes</string>
+    <string name="settings_training_pace_gentle_detail">+10 / 500</string>
+    <string name="settings_training_pace_steady">Egyenletes</string>
+    <string name="settings_training_pace_steady_detail">+15 / 350</string>
+    <string name="settings_training_pace_intense">Intenzív</string>
+    <string name="settings_training_pace_intense_detail">+25 / 250</string>
     <string name="settings_font_size_label">Betűméret</string>
     <string name="settings_font_small">Kicsi</string>
     <string name="settings_font_medium">Közepes</string>

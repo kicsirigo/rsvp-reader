@@ -14,6 +14,7 @@
     <string name="action_jump_forward">Forward 10 words</string>
     <string name="tap_to_play_hint">Tap word to play or pause</string>
     <string name="warmup_active_badge">Warm-up</string>
+    <string name="training_badge_progress">%1$d → %2$d WPM</string>
     <string name="empty_reader_prompt">Paste text to begin reading</string>
 
     <string name="input_sheet_title">Load Text</string>
@@ -47,6 +48,16 @@
     <string name="settings_amoled_subtitle">True #000000 background for OLED displays</string>
     <string name="settings_warmup_title">Warm-up ramp</string>
     <string name="settings_warmup_subtitle">Start at 60% WPM and ramp over the first 15 words</string>
+    <string name="settings_training_title">Speed Training</string>
+    <string name="settings_training_subtitle">Gradually increase WPM between sentences</string>
+    <string name="settings_training_target_label">Target speed</string>
+    <string name="settings_training_pace_label">Ramp pace</string>
+    <string name="settings_training_pace_gentle">Gentle</string>
+    <string name="settings_training_pace_gentle_detail">+10 / 500</string>
+    <string name="settings_training_pace_steady">Steady</string>
+    <string name="settings_training_pace_steady_detail">+15 / 350</string>
+    <string name="settings_training_pace_intense">Intense</string>
+    <string name="settings_training_pace_intense_detail">+25 / 250</string>
     <string name="settings_font_size_label">Word size</string>
     <string name="settings_font_small">Small</string>
     <string name="settings_font_medium">Medium</string>

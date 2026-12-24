@@ -99,7 +99,10 @@ class MainActivity : ComponentActivity() {
                     onSelectTheme = viewModel::setThemeStyle,
                     onTogglePureAmoled = viewModel::setPureAmoled,
                     onToggleWarmup = viewModel::setWarmupEnabled,
-                    onSelectFontSize = viewModel::setFontSize
+                    onSelectFontSize = viewModel::setFontSize,
+                    onToggleTraining = viewModel::setTrainingEnabled,
+                    onTrainingTargetWpmChange = viewModel::setTrainingTargetWpm,
+                    onSelectTrainingPace = viewModel::setTrainingPace
                 )
             }
         }

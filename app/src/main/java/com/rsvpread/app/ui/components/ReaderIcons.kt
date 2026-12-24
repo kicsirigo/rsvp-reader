@@ -271,4 +271,18 @@ object ReaderIcons {
             }
         }
     }
+
+    val Training: ImageVector by lazy {
+        vectorIcon("ReaderTraining") {
+            strokePath(strokeWidth = 1.7f) {
+                moveTo(4.5f, 16.5f)
+                lineTo(9.8f, 11.2f)
+                lineTo(13.4f, 14.2f)
+                lineTo(19.5f, 7.5f)
+                moveTo(15.2f, 7.5f)
+                lineTo(19.5f, 7.5f)
+                lineTo(19.5f, 11.8f)
+            }
+        }
+    }
 }

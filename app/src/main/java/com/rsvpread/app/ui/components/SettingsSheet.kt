@@ -1,11 +1,17 @@
 package com.rsvpread.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,18 +20,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -35,15 +46,26 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rsvpread.app.R
 import com.rsvpread.app.data.ReaderFontSize
 import com.rsvpread.app.data.ReaderThemeStyle
+import com.rsvpread.app.data.TrainingPace
 import com.rsvpread.app.ui.theme.DarkReaderPalette
 import com.rsvpread.app.ui.theme.LightReaderPalette
 import com.rsvpread.app.ui.theme.ReaderPalette
+import com.rsvpread.app.ui.theme.ReaderTabularStyles
 import com.rsvpread.app.ui.theme.ReaderTheme
+import kotlin.math.roundToInt
+
+private const val MIN_TRAINING_TARGET_WPM = 200f
+private const val MAX_TRAINING_TARGET_WPM = 800f
+private const val TRAINING_TARGET_STEP = 25
+private const val TRAINING_TARGET_SLIDER_STEPS = 23
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,10 +74,16 @@ fun SettingsSheet(
     pureAmoled: Boolean,
     warmupEnabled: Boolean,
     fontSize: ReaderFontSize,
+    trainingEnabled: Boolean,
+    trainingTargetWpm: Int,
+    trainingPace: TrainingPace,
     onSelectTheme: (ReaderThemeStyle) -> Unit,
     onTogglePureAmoled: (Boolean) -> Unit,
     onToggleWarmup: (Boolean) -> Unit,
     onSelectFontSize: (ReaderFontSize) -> Unit,
+    onToggleTraining: (Boolean) -> Unit,
+    onTrainingTargetWpmChange: (Int) -> Unit,
+    onSelectTrainingPace: (TrainingPace) -> Unit,
     onDismiss: () -> Unit
 ) {
     val palette = ReaderTheme.palette
@@ -79,6 +107,7 @@ fun SettingsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp)
@@ -157,6 +186,137 @@ fun SettingsSheet(
                         onCheckedChange = onToggleWarmup,
                         switchTag = "switch_warmup"
                     )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .height(1.dp)
+                            .background(palette.borderSubtle.copy(alpha = 0.35f))
+                    )
+
+                    SettingsToggleRow(
+                        title = stringResource(R.string.settings_training_title),
+                        subtitle = stringResource(R.string.settings_training_subtitle),
+                        checked = trainingEnabled,
+                        onCheckedChange = onToggleTraining,
+                        switchTag = "switch_training"
+                    )
+
+                    AnimatedVisibility(
+                        visible = trainingEnabled,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 16.dp)
+                                .testTag("training_controls_section"),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(palette.borderSubtle.copy(alpha = 0.35f))
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.settings_training_target_label),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = palette.textSecondary
+                                )
+                                Text(
+                                    text = stringResource(R.string.wpm_value, trainingTargetWpm),
+                                    modifier = Modifier.testTag("training_target_readout"),
+                                    style = ReaderTabularStyles.wpmReadout,
+                                    color = palette.accentText
+                                )
+                            }
+
+                            Slider(
+                                value = trainingTargetWpm.toFloat()
+                                    .coerceIn(MIN_TRAINING_TARGET_WPM, MAX_TRAINING_TARGET_WPM),
+                                onValueChange = { rawValue ->
+                                    val snapped = ((rawValue / TRAINING_TARGET_STEP).roundToInt() * TRAINING_TARGET_STEP)
+                                        .coerceIn(
+                                            MIN_TRAINING_TARGET_WPM.toInt(),
+                                            MAX_TRAINING_TARGET_WPM.toInt()
+                                        )
+                                    if (snapped != trainingTargetWpm) {
+                                        onTrainingTargetWpmChange(snapped)
+                                    }
+                                },
+                                valueRange = MIN_TRAINING_TARGET_WPM..MAX_TRAINING_TARGET_WPM,
+                                steps = TRAINING_TARGET_SLIDER_STEPS,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("training_target_slider"),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = palette.accent,
+                                    activeTrackColor = palette.accent,
+                                    inactiveTrackColor = palette.borderSubtle.copy(alpha = 0.5f),
+                                    activeTickColor = Color.Transparent,
+                                    inactiveTickColor = Color.Transparent
+                                )
+                            )
+
+                            Text(
+                                text = stringResource(R.string.settings_training_pace_label),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = palette.textSecondary
+                            )
+
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = palette.cardSurface,
+                                border = BorderStroke(1.dp, palette.borderSubtle.copy(alpha = 0.65f))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    TrainingPaceSegment(
+                                        title = stringResource(R.string.settings_training_pace_gentle),
+                                        detail = stringResource(R.string.settings_training_pace_gentle_detail),
+                                        selected = trainingPace == TrainingPace.GENTLE,
+                                        onClick = { onSelectTrainingPace(TrainingPace.GENTLE) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("training_pace_gentle")
+                                    )
+                                    TrainingPaceSegment(
+                                        title = stringResource(R.string.settings_training_pace_steady),
+                                        detail = stringResource(R.string.settings_training_pace_steady_detail),
+                                        selected = trainingPace == TrainingPace.STEADY,
+                                        onClick = { onSelectTrainingPace(TrainingPace.STEADY) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("training_pace_steady")
+                                    )
+                                    TrainingPaceSegment(
+                                        title = stringResource(R.string.settings_training_pace_intense),
+                                        detail = stringResource(R.string.settings_training_pace_intense_detail),
+                                        selected = trainingPace == TrainingPace.INTENSE,
+                                        onClick = { onSelectTrainingPace(TrainingPace.INTENSE) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("training_pace_intense")
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -369,6 +529,80 @@ private fun FontSizeSegment(
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                 ),
                 textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrainingPaceSegment(
+    title: String,
+    detail: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = ReaderTheme.palette
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) palette.accent else Color.Transparent,
+        contentColor = if (selected) palette.onAccent else palette.textSecondary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            val baseStyle = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            )
+            val textMeasurer = rememberTextMeasurer()
+
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                val maxWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+                val fittedFontSize = remember(title, selected, maxWidthPx) {
+                    val baseSp = 12f
+                    val measuredWidth = textMeasurer.measure(
+                        text = title,
+                        style = baseStyle.copy(fontSize = baseSp.sp),
+                        maxLines = 1,
+                        softWrap = false
+                    ).size.width.toFloat()
+                    if (measuredWidth <= maxWidthPx) {
+                        baseSp.sp
+                    } else {
+                        val scaled = (baseSp * (maxWidthPx / measuredWidth) * 0.94f)
+                            .coerceIn(9f, baseSp)
+                        scaled.sp
+                    }
+                }
+
+                Text(
+                    text = title,
+                    style = baseStyle.copy(fontSize = fittedFontSize),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    // Retain non-null onTextLayout so SemanticsActions.GetTextLayoutResult reads the laid-out TextLayoutResult accurately.
+                    onTextLayout = {}
+                )
+            }
+            Text(
+                text = detail,
+                style = ReaderTabularStyles.badge,
+                color = if (selected) palette.onAccent.copy(alpha = 0.85f) else palette.textSecondary.copy(alpha = 0.8f),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.rsvpread.app.R
 import com.rsvpread.app.data.ReaderFontSize
 import com.rsvpread.app.data.ReaderThemeStyle
+import com.rsvpread.app.data.TrainingPace
 import com.rsvpread.app.domain.DocumentSection
 import com.rsvpread.app.ui.components.ChaptersSheet
 import com.rsvpread.app.ui.components.ControlsBar
@@ -73,6 +76,9 @@ fun ReaderScreen(
     onTogglePureAmoled: (Boolean) -> Unit,
     onToggleWarmup: (Boolean) -> Unit,
     onSelectFontSize: (ReaderFontSize) -> Unit,
+    onToggleTraining: (Boolean) -> Unit,
+    onTrainingTargetWpmChange: (Int) -> Unit,
+    onSelectTrainingPace: (TrainingPace) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = ReaderTheme.palette
@@ -112,6 +118,10 @@ fun ReaderScreen(
                 currentIndex = uiState.currentIndex,
                 remainingSeconds = uiState.remainingSeconds,
                 isWarmingUp = uiState.isWarmingUp,
+                trainingEnabled = uiState.trainingEnabled,
+                effectiveWpm = uiState.effectiveWpm,
+                trainingTargetWpm = uiState.trainingTargetWpm,
+                isTrainingTargetReached = uiState.isTrainingTargetReached,
                 onOpenInputSheet = onOpenInputSheet,
                 onOpenSettingsSheet = onOpenSettingsSheet,
                 modifier = Modifier
@@ -140,7 +150,7 @@ fun ReaderScreen(
             ControlsBar(
                 progress = uiState.progress,
                 isPlaying = uiState.isPlaying,
-                wpm = uiState.wpm,
+                wpm = uiState.effectiveWpm,
                 hasTokens = uiState.tokens.isNotEmpty(),
                 hasSections = uiState.sections.isNotEmpty(),
                 onTogglePlayPause = onTogglePlayPause,
@@ -186,15 +196,22 @@ fun ReaderScreen(
             pureAmoled = uiState.pureAmoled,
             warmupEnabled = uiState.warmupEnabled,
             fontSize = uiState.fontSize,
+            trainingEnabled = uiState.trainingEnabled,
+            trainingTargetWpm = uiState.trainingTargetWpm,
+            trainingPace = uiState.trainingPace,
             onSelectTheme = onSelectTheme,
             onTogglePureAmoled = onTogglePureAmoled,
             onToggleWarmup = onToggleWarmup,
             onSelectFontSize = onSelectFontSize,
+            onToggleTraining = onToggleTraining,
+            onTrainingTargetWpmChange = onTrainingTargetWpmChange,
+            onSelectTrainingPace = onSelectTrainingPace,
             onDismiss = onCloseSettingsSheet
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderTopBar(
     documentTitle: String?,
@@ -203,6 +220,10 @@ private fun ReaderTopBar(
     currentIndex: Int,
     remainingSeconds: Int,
     isWarmingUp: Boolean,
+    trainingEnabled: Boolean,
+    effectiveWpm: Int,
+    trainingTargetWpm: Int,
+    isTrainingTargetReached: Boolean,
     onOpenInputSheet: () -> Unit,
     onOpenSettingsSheet: () -> Unit,
     modifier: Modifier = Modifier
@@ -243,9 +264,10 @@ private fun ReaderTopBar(
                 color = palette.textPrimary
             )
 
-            Row(
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = remainingText,
@@ -281,6 +303,44 @@ private fun ReaderTopBar(
                                 text = stringResource(R.string.warmup_active_badge),
                                 style = ReaderTabularStyles.badge,
                                 color = palette.accentText
+                            )
+                        }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = trainingEnabled,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(180))
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.pillContainer,
+                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.55f))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .testTag("training_badge"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isTrainingTargetReached) ReaderIcons.Check else ReaderIcons.Training,
+                                contentDescription = null,
+                                modifier = Modifier.size(12.dp),
+                                tint = palette.accentText
+                            )
+                            Text(
+                                text = if (isTrainingTargetReached) {
+                                    stringResource(R.string.wpm_value, effectiveWpm)
+                                } else {
+                                    stringResource(R.string.training_badge_progress, effectiveWpm, trainingTargetWpm)
+                                },
+                                style = ReaderTabularStyles.badge,
+                                color = palette.accentText,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }

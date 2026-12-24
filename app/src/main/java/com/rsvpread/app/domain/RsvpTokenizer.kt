@@ -95,12 +95,22 @@ object RsvpTokenizer {
         return ceil(totalMs / 1000.0).toInt()
     }
 
-    private fun delayMultiplierFor(word: String): Float {
+    /**
+     * Returns `true` when [word] ends with sentence-terminating punctuation (`.`, `!`, `?`),
+     * ignoring trailing quote/bracket enclosures.
+     */
+    fun isSentenceEnd(word: String): Boolean {
         val stripped = word.trimEnd(*TRAILING_ENCLOSURES)
-        val lastChar = (if (stripped.isNotEmpty()) stripped else word).last()
+        val lastChar = (if (stripped.isNotEmpty()) stripped else word).lastOrNull()
+        return lastChar != null && lastChar in SENTENCE_END_CHARS
+    }
+
+    private fun delayMultiplierFor(word: String): Float {
+        if (isSentenceEnd(word)) return 2.0f
+        val stripped = word.trimEnd(*TRAILING_ENCLOSURES)
+        val lastChar = (if (stripped.isNotEmpty()) stripped else word).lastOrNull()
         return when {
-            lastChar in SENTENCE_END_CHARS -> 2.0f
-            lastChar in CLAUSE_CHARS -> 1.4f
+            lastChar != null && lastChar in CLAUSE_CHARS -> 1.4f
             word.length >= 10 -> 1.25f
             else -> 1.0f
         }
